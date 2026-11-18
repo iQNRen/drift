@@ -15,14 +15,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
 
-const ITEM_WIDTH = 56;
-const ITEM_WIDTH_EXPANDED = 96;
-const BAR_HEIGHT = 50;
-const BAR_HEIGHT_EXPANDED = 62;
-const SHELL_PADDING = 6;
-const EXPAND_BTN_WIDTH = 24;
-const LABEL_H = 14;
-
 export type TabKey = 'timeline' | 'feeds' | 'saved' | 'settings';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
@@ -33,6 +25,11 @@ const TABS: { key: TabKey; label: string; icon: IoniconName; activeIcon: Ionicon
   { key: 'saved', label: '收藏', icon: 'bookmark-outline', activeIcon: 'bookmark' },
   { key: 'settings', label: '设置', icon: 'options-outline', activeIcon: 'options' },
 ];
+
+const ITEM_WIDTH = 96;
+const MIN_ITEM_WIDTH = 56;
+const BAR_HEIGHT = 62;
+const SHELL_PADDING = 6;
 
 export function TabBar({
   active,
@@ -46,7 +43,6 @@ export function TabBar({
   const { palette, isDark } = useStore();
   const insets = useSafeAreaInsets();
   const { width: winWidth } = useWindowDimensions();
-  const [expanded, setExpanded] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const glassRef = useRef<ViewInstance>(null);
   const glassBg = isDark ? 'rgba(21,21,23,0.5)' : 'rgba(255,255,255,0.55)';
@@ -79,27 +75,11 @@ export function TabBar({
     }
   }, []);
 
-  // 展开态按窗口宽度钳制，窄屏（如 320px 的 iPhone SE）也不会溢出屏幕
-  const expandedItemWidth = Math.max(
-    ITEM_WIDTH,
-    Math.min(
-      ITEM_WIDTH_EXPANDED,
-      Math.floor((winWidth - 24 - SHELL_PADDING * 2 - EXPAND_BTN_WIDTH) / TABS.length)
-    )
+  // 常驻展开形态；窄屏按窗口宽度钳制，保证不溢出屏幕
+  const itemWidth = Math.max(
+    MIN_ITEM_WIDTH,
+    Math.min(ITEM_WIDTH, Math.floor((winWidth - 24 - SHELL_PADDING * 2) / TABS.length))
   );
-
-  // 展开/收起平滑动画：0=收起，1=展开（useState 惰性初始化保证实例稳定，且不触发 react-hooks/refs）
-  const [expand] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const anim = Animated.timing(expand, {
-      toValue: expanded ? 1 : 0,
-      duration: reduceMotion ? 0 : 240,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [expanded, expand, reduceMotion]);
 
   // 选中指示器平滑移动；effect 清理时停掉上一次动画，快速连点不会互相干扰
   const [indicator] = useState(() => new Animated.Value(activeIndex));
@@ -114,56 +94,45 @@ export function TabBar({
     return () => anim.stop();
   }, [activeIndex, indicator, reduceMotion]);
 
-  // 所有尺寸随 expand 平滑插值，避免展开/收起瞬间跳变
-  const itemWidth = expand.interpolate({
-    inputRange: [0, 1],
-    outputRange: [ITEM_WIDTH, expandedItemWidth],
-  });
-  const barHeight = expand.interpolate({
-    inputRange: [0, 1],
-    outputRange: [BAR_HEIGHT, BAR_HEIGHT_EXPANDED],
-  });
-  const pillWidth = Animated.subtract(itemWidth, SHELL_PADDING * 2);
-  const pillHeight = Animated.subtract(barHeight, SHELL_PADDING * 2);
-  // 指示器步长 = 实际 itemWidth（随展开动画），保证任意 tab 都居中；避免“每步 itemWidth-2*padding”造成的累积左偏
-  const pillX = Animated.multiply(indicator, itemWidth);
-  const labelOpacity = expand;
-  const labelHeight = expand.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, LABEL_H],
-  });
-
   return (
     <View
       pointerEvents="box-none"
       style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) + 8 }]}
     >
-      <Animated.View
+      <View
         ref={glassRef}
         style={[
           styles.shell,
           {
-            height: barHeight,
+            height: BAR_HEIGHT,
             paddingHorizontal: SHELL_PADDING,
-            borderRadius: Animated.divide(barHeight, 2),
+            borderRadius: BAR_HEIGHT / 2,
             backgroundColor: glassBg,
             borderColor,
           },
         ]}
       >
-        {/* 选中指示器：宽度比 tab 小 2*padding，left 取 2*padding，与 tab 居中对齐 */}
+        {/* 选中指示器：宽度比 tab 小 2*padding，left 取 2*padding，与第一个 tab 居中对齐；
+            每步位移等于 tab 间距 itemWidth，保证任意 tab 都居中 */}
         <Animated.View
           pointerEvents="none"
           style={[
             styles.indicator,
             {
-              width: pillWidth,
-              height: pillHeight,
-              borderRadius: Animated.divide(pillHeight, 2),
+              width: itemWidth - SHELL_PADDING * 2,
+              height: BAR_HEIGHT - SHELL_PADDING * 2,
+              borderRadius: (BAR_HEIGHT - SHELL_PADDING * 2) / 2,
               backgroundColor: palette.accentSoft,
               borderColor: palette.accent,
               left: SHELL_PADDING * 2,
-              transform: [{ translateX: pillX }],
+              transform: [
+                {
+                  translateX: indicator.interpolate({
+                    inputRange: [0, Math.max(1, TABS.length - 1)],
+                    outputRange: [0, itemWidth * (TABS.length - 1)],
+                  }),
+                },
+              ],
             },
           ]}
         />
@@ -173,72 +142,52 @@ export function TabBar({
             const isActive = tab.key === active;
             const badge = badges?.[tab.key] ?? 0;
             return (
-              /* Pressable 不是 Animated 组件，插值宽度必须挂在 Animated.View 上 */
-              <Animated.View key={tab.key} style={[styles.item, { width: itemWidth }]}>
-                <Pressable
-                  accessibilityRole="tab"
-                  accessibilityLabel={
-                    badge > 0 && !isActive
-                      ? `${tab.label}（${badge > 99 ? '99+' : badge}）`
-                      : tab.label
-                  }
-                  accessibilityState={{ selected: isActive }}
-                  onPress={() => onChange(tab.key)}
-                  style={({ pressed }) => [styles.itemInner, { opacity: pressed ? 0.6 : 1 }]}
+              <Pressable
+                key={tab.key}
+                accessibilityRole="tab"
+                accessibilityLabel={
+                  badge > 0 && !isActive
+                    ? `${tab.label}（${badge > 99 ? '99+' : badge}）`
+                    : tab.label
+                }
+                accessibilityState={{ selected: isActive }}
+                onPress={() => onChange(tab.key)}
+                style={({ pressed }) => [
+                  styles.item,
+                  { width: itemWidth, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <View style={styles.iconWrap}>
+                  <Ionicons
+                    name={isActive ? tab.activeIcon : tab.icon}
+                    size={19}
+                    color={isActive ? palette.accent : palette.textFaint}
+                  />
+                  {badge > 0 && !isActive ? (
+                    <View style={[styles.badge, { backgroundColor: palette.accent }]}>
+                      <Text style={[styles.badgeText, { color: palette.accentText }]}>
+                        {badge > 99 ? '99+' : badge}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.label,
+                    {
+                      color: isActive ? palette.accent : palette.textMuted,
+                      fontWeight: isActive ? '700' : '500',
+                    },
+                  ]}
                 >
-                  <View style={styles.iconWrap}>
-                    <Ionicons
-                      name={isActive ? tab.activeIcon : tab.icon}
-                      size={expanded ? 19 : 20}
-                      color={isActive ? palette.accent : palette.textFaint}
-                    />
-                    {badge > 0 && !isActive ? (
-                      <View style={[styles.badge, { backgroundColor: palette.accent }]}>
-                        <Text style={[styles.badgeText, { color: palette.accentText }]}>
-                          {badge > 99 ? '99+' : badge}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  {/* label 高度+透明度随展开动画，收起时不占布局、不闪跳 */}
-                  <Animated.View
-                    style={[styles.labelWrap, { height: labelHeight, opacity: labelOpacity }]}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.label,
-                        {
-                          color: isActive ? palette.accent : palette.textMuted,
-                          fontWeight: isActive ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {tab.label}
-                    </Text>
-                  </Animated.View>
-                </Pressable>
-              </Animated.View>
+                  {tab.label}
+                </Text>
+              </Pressable>
             );
           })}
         </View>
-
-        {/* 展开 / 收起 */}
-        <Pressable
-          onPress={() => setExpanded((prev) => !prev)}
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? '收起标签栏' : '展开标签栏'}
-          accessibilityState={{ expanded }}
-          hitSlop={10}
-          style={({ pressed }) => [styles.expandBtn, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Ionicons
-            name={expanded ? 'chevron-down' : 'chevron-up'}
-            size={14}
-            color={palette.textMuted}
-          />
-        </Pressable>
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -269,14 +218,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   item: {
-    height: '100%',
-  },
-  itemInner: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-    paddingHorizontal: 2,
+    height: '100%',
   },
   iconWrap: {
     position: 'relative',
@@ -298,19 +243,8 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
   },
-  labelWrap: {
-    justifyContent: 'flex-start',
-    overflow: 'hidden',
-  },
   label: {
     fontSize: 10,
     letterSpacing: 0.1,
-  },
-  expandBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });
