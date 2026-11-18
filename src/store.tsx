@@ -14,7 +14,7 @@ import { parseOpml } from './lib/opml';
 import { loadState, saveState } from './lib/storage';
 import type { BackupPayload } from './lib/webdav-core';
 import { darkPalette, FEED_COLORS, lightPalette, type Palette, type ThemeMode } from './theme';
-import type { AppState, Article, Category, Feed, ReaderFont } from './types';
+import type { AppState, Article, Category, Feed, Note, ReaderFont } from './types';
 
 function feedUrlKey(url: string): string {
   return url.trim().replace(/\/+$/, '').toLowerCase();
@@ -25,6 +25,8 @@ type StoreValue = {
   feeds: Feed[];
   articles: Article[];
   categories: Category[];
+  notes: Note[];
+  autoHideTabBar: boolean;
   themeMode: ThemeMode;
   readerFont: ReaderFont;
   palette: Palette;
@@ -41,6 +43,9 @@ type StoreValue = {
   renameCategory: (id: string, name: string) => void;
   removeCategory: (id: string) => void;
   setFeedCategory: (feedId: string, categoryId: string | null) => void;
+  addNote: (text: string, article: Article, feedTitle: string) => void;
+  removeNote: (id: string) => void;
+  setAutoHideTabBar: (value: boolean) => void;
   refreshAll: () => Promise<void>;
   toggleRead: (id: string) => void;
   toggleStar: (id: string) => void;
@@ -63,6 +68,8 @@ function initialState(): AppState {
     seededAt: Date.now(),
     lastRefreshAt: null,
     categories: [...DEFAULT_CATEGORIES],
+    notes: [],
+    autoHideTabBar: true,
     categoriesSeeded: true,
   };
 }
@@ -105,6 +112,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           readerFont: stored.readerFont ?? 'normal',
           deletedFeedUrls: stored.deletedFeedUrls ?? [],
           categories: needsSeed ? [...DEFAULT_CATEGORIES] : (stored.categories ?? []),
+          notes: stored.notes ?? [],
+          autoHideTabBar: stored.autoHideTabBar ?? true,
           // 标记为已评估：之后用户删光分类也不会再次播种
           categoriesSeeded: true,
           ...(needsSeed
@@ -409,6 +418,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }))
       .sort((a, b) => b.publishedAt - a.publishedAt);
 
+    // 笔记按 id 合并，两端都保留，冲突取 createdAt 更新的
+    const noteById = new Map<string, Note>();
+    for (const note of [
+      ...(stateRef.current.notes ?? []),
+      ...(Array.isArray(payload.notes) ? payload.notes : []),
+    ]) {
+      const existing = noteById.get(note.id);
+      if (!existing || (note.createdAt ?? 0) >= (existing.createdAt ?? 0)) {
+        noteById.set(note.id, note);
+      }
+    }
+    const notes = [...noteById.values()].sort((a, b) => b.createdAt - a.createdAt);
+
     setState((prev) => ({
       ...prev,
       feeds,
@@ -416,6 +438,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       themeMode: payload.themeMode ?? prev.themeMode,
       readerFont: payload.readerFont ?? prev.readerFont,
       categories: Array.isArray(payload.categories) ? payload.categories : prev.categories ?? [],
+      notes,
       deletedFeedUrls: Array.isArray(payload.deletedFeedUrls)
         ? payload.deletedFeedUrls
         : prev.deletedFeedUrls,
@@ -434,6 +457,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       themeMode: current.themeMode,
       readerFont: current.readerFont,
       categories: current.categories ?? [],
+      notes: current.notes ?? [],
       deletedFeedUrls: current.deletedFeedUrls,
     };
   }, []);
@@ -467,6 +491,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, readerFont: font }));
   }, []);
 
+  const addNote = useCallback((text: string, article: Article, feedTitle: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const note: Note = {
+      id: `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      articleId: article.id,
+      articleTitle: article.title,
+      feedTitle,
+      text: trimmed,
+      createdAt: Date.now(),
+    };
+    setState((prev) => ({ ...prev, notes: [note, ...(prev.notes ?? [])] }));
+  }, []);
+
+  const removeNote = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      notes: (prev.notes ?? []).filter((note) => note.id !== id),
+    }));
+  }, []);
+
+  const setAutoHideTabBar = useCallback((value: boolean) => {
+    setState((prev) => ({ ...prev, autoHideTabBar: value }));
+  }, []);
+
   const resetLocal = useCallback(async () => {
     const fresh = initialState();
     setState(fresh);
@@ -479,6 +528,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       feeds: state.feeds,
       articles: state.articles,
       categories: state.categories ?? [],
+      notes: state.notes ?? [],
+      autoHideTabBar: state.autoHideTabBar ?? true,
       themeMode: state.themeMode,
       readerFont: state.readerFont,
       palette,
@@ -495,6 +546,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       renameCategory,
       removeCategory,
       setFeedCategory,
+      addNote,
+      removeNote,
+      setAutoHideTabBar,
       refreshAll,
       toggleRead,
       toggleStar,
@@ -509,7 +563,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.feeds,
       state.articles,
       state.categories,
+      state.notes,
+      state.autoHideTabBar,
       state.themeMode,
+      addNote,
+      removeNote,
+      setAutoHideTabBar,
       state.readerFont,
       state.lastRefreshAt,
       palette,

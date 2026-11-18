@@ -35,10 +35,12 @@ export function TabBar({
   active,
   onChange,
   badges,
+  hidden,
 }: {
   active: TabKey;
   onChange: (key: TabKey) => void;
   badges?: Partial<Record<TabKey, number>>;
+  hidden?: boolean;
 }) {
   const { palette, isDark } = useStore();
   const insets = useSafeAreaInsets();
@@ -94,10 +96,30 @@ export function TabBar({
     return () => anim.stop();
   }, [activeIndex, indicator, reduceMotion]);
 
+  // 滚动自动隐藏：下滑整体滑出屏幕，上滑滑回来
+  const [hideY] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const anim = Animated.timing(hideY, {
+      toValue: hidden ? 1 : 0,
+      duration: reduceMotion ? 0 : 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [hidden, hideY, reduceMotion]);
+  const translateY = hideY.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, BAR_HEIGHT + 44],
+  });
+
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) + 8 }]}
+    <Animated.View
+      pointerEvents={hidden ? 'none' : 'box-none'}
+      style={[
+        styles.wrap,
+        { bottom: Math.max(insets.bottom, 12) + 8, transform: [{ translateY }] },
+      ]}
     >
       <View
         ref={glassRef}
@@ -188,7 +210,7 @@ export function TabBar({
           })}
         </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

@@ -22,6 +22,7 @@ import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRe
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SwipeableRow } from '../components/SwipeableRow';
 import { clockTime, greeting } from '../lib/format';
+import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
 import { noFocusRing, radius, space } from '../theme';
 import type { Article, TimelineFilter } from '../types';
@@ -32,10 +33,12 @@ export function TimelineScreen({
   onOpenArticle,
   onAddFeed,
   onOpenAgent,
+  onTabBarVisibility,
 }: {
   onOpenArticle: (id: string) => void;
   onAddFeed: () => void;
   onOpenAgent: () => void;
+  onTabBarVisibility?: (hidden: boolean) => void;
 }) {
   const {
     articles,
@@ -58,6 +61,7 @@ export function TimelineScreen({
   const [showTop, setShowTop] = useState(false);
   const showTopRef = useRef(false);
   const webPull = usePullToRefresh(refreshAll, refreshing);
+  const handleTabBarHide = useTabBarHide(onTabBarVisibility);
 
   const unreadCount = useMemo(() => articles.filter((a) => !a.read).length, [articles]);
   const starredCount = useMemo(() => articles.filter((a) => a.starred).length, [articles]);
@@ -214,6 +218,7 @@ export function TimelineScreen({
         onScroll={(e) => {
           handleScroll(e);
           webPull.scrollProps.onScroll(e);
+          handleTabBarHide(e);
         }}
         scrollEventThrottle={32}
         contentContainerStyle={{

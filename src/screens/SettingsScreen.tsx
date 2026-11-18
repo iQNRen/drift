@@ -44,6 +44,8 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
     readerFont,
     setReaderFont,
     feeds,
+    autoHideTabBar,
+    setAutoHideTabBar,
     refreshAll,
     refreshing,
     resetLocal,
@@ -158,6 +160,39 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
             })}
           </View>
         </View>
+        <Divider palette={palette} />
+        <Pressable
+          onPress={() => setAutoHideTabBar(!autoHideTabBar)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: autoHideTabBar }}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <View style={styles.rowMain}>
+            <Text style={[styles.rowTitle, { color: palette.text }]}>自动隐藏标签栏</Text>
+            <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
+              下滑隐藏，上滑显示
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.switchTrack,
+              {
+                backgroundColor: autoHideTabBar ? palette.accent : palette.surfaceAlt,
+                borderColor: autoHideTabBar ? palette.accent : palette.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.switchKnob,
+                {
+                  backgroundColor: autoHideTabBar ? '#FFFFFF' : palette.textMuted,
+                  transform: [{ translateX: autoHideTabBar ? 20 : 0 }],
+                },
+              ]}
+            />
+          </View>
+        </Pressable>
       </View>
 
       <Text style={[styles.groupLabel, { color: palette.textMuted }]}>阅读</Text>
@@ -308,6 +343,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  switchTrack: {
+    width: 46,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switchKnob: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
   },
   row: {
     flexDirection: 'row',

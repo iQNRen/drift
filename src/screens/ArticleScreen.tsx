@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Linking,
   Pressable,
@@ -13,12 +14,21 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActionSheet, type SheetState } from '../components/ActionSheet';
 import { FeedAvatar } from '../components/FeedAvatar';
 import { fullDate, readingMinutes } from '../lib/format';
 import { extractKeyPoints } from '../lib/summarize';
+import { isMostlyChinese, translateParagraphs, translateToChinese } from '../lib/translate';
+import { startSpeaking, stopSpeaking } from '../lib/tts';
 import { useStore } from '../store';
 import { radius, readerFontSizes, space } from '../theme';
 import type { Feed } from '../types';
+
+type ArticleBlock =
+  | { kind: 'text'; text: string }
+  | { kind: 'img'; url: string };
+
+const IMG_MARKER = /^\[img:([^\]]+)\]$/;
 
 export function ArticleScreen({
   articleId,
@@ -27,11 +37,21 @@ export function ArticleScreen({
   articleId: string;
   onClose: () => void;
 }) {
-  const { articles, feeds, palette, readerFont, toggleStar, showToast } = useStore();
+  const { articles, feeds, palette, readerFont, toggleStar, addNote, showToast } = useStore();
   const insets = useSafeAreaInsets();
   const [imgFailed, setImgFailed] = useState(false);
   const [progress, setProgress] = useState(0);
   const progressRef = useRef(0);
+  const [translation, setTranslation] = useState<{
+    title: string;
+    paragraphs: string[];
+  } | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [noteSheet, setNoteSheet] = useState<SheetState | null>(null);
+
+  // 卸载时停止朗读（换文章由 App 的 key=articleId 重挂载复位）
+  useEffect(() => () => stopSpeaking(), []);
 
   const article = articles.find((a) => a.id === articleId);
   const feed = feeds.find((f) => f.id === article?.feedId);
@@ -49,10 +69,19 @@ export function ArticleScreen({
 
   const keyPoints = useMemo(() => {
     if (!article) return [] as string[];
-    const body = article.content || article.summary;
+    // 图片标记不参与要点抽取
+    const body = (article.content || article.summary).replace(/\[img:[^\]]+\]/g, ' ');
     if (body.replace(/\s/g, '').length < 120) return [];
     return extractKeyPoints(body, 3);
   }, [article]);
+
+  const blocks = useMemo<ArticleBlock[]>(() => {
+    const source = (translation ? translation.paragraphs : paragraphs).filter(Boolean);
+    return source.map((p) => {
+      const marker = IMG_MARKER.exec(p.trim());
+      return marker ? { kind: 'img', url: marker[1] } : { kind: 'text', text: p };
+    });
+  }, [paragraphs, translation]);
 
   if (!article) return null;
 
@@ -78,6 +107,65 @@ export function ArticleScreen({
     }).catch(() => showToast('分享失败'));
   };
 
+  const toggleTranslation = async () => {
+    if (translation) {
+      setTranslation(null);
+      return;
+    }
+    if (translating) return;
+    if (isMostlyChinese(`${article.title}\n${article.content || article.summary}`)) {
+      showToast('这篇已经是中文，无需翻译');
+      return;
+    }
+    setTranslating(true);
+    try {
+      const [title, body] = await Promise.all([
+        translateToChinese(article.title),
+        translateParagraphs(
+          paragraphs.length > 0 ? paragraphs : [article.summary].filter(Boolean)
+        ),
+      ]);
+      setTranslation({ title, paragraphs: body });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '翻译失败，稍后再试');
+    } finally {
+      setTranslating(false);
+    }
+  };
+
+  const toggleSpeaking = () => {
+    if (speaking) {
+      stopSpeaking();
+      setSpeaking(false);
+      return;
+    }
+    // 图片标记不朗读
+    const body =
+      (translation ? translation.paragraphs : paragraphs)
+        .filter((p) => !IMG_MARKER.test(p.trim()))
+        .join('\n\n') || article.summary;
+    if (!body.trim()) {
+      showToast('没有可朗读的内容');
+      return;
+    }
+    startSpeaking(body, () => setSpeaking(false));
+    setSpeaking(true);
+  };
+
+  const openNoteSheet = (sentence: string) => {
+    setNoteSheet({
+      type: 'prompt',
+      title: '记一笔',
+      initial: sentence,
+      submitLabel: '保存',
+      onSubmit: (value) => {
+        if (!value.trim()) return;
+        addNote(value.trim(), article, feed?.title ?? '文章');
+        showToast('已保存到笔记');
+      },
+    });
+  };
+
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>
@@ -97,6 +185,50 @@ export function ArticleScreen({
         </Pressable>
         <MetaSource feed={feed} palette={palette} />
         <View style={styles.topActions}>
+          <Pressable
+            onPress={toggleSpeaking}
+            accessibilityRole="button"
+            accessibilityLabel={speaking ? '停止朗读' : '朗读文章'}
+            hitSlop={10}
+            style={({ pressed }) => [
+              styles.roundButton,
+              {
+                backgroundColor: speaking ? palette.accentSoft : palette.surface,
+                borderColor: speaking ? palette.accent : palette.border,
+                opacity: pressed ? 0.65 : 1,
+              },
+            ]}
+          >
+            <Ionicons
+              name={speaking ? 'stop' : 'volume-medium-outline'}
+              size={17}
+              color={speaking ? palette.accent : palette.text}
+            />
+          </Pressable>
+          <Pressable
+            onPress={toggleTranslation}
+            accessibilityRole="button"
+            accessibilityLabel={translation ? '显示原文' : '翻译为中文'}
+            hitSlop={10}
+            style={({ pressed }) => [
+              styles.roundButton,
+              {
+                backgroundColor: translation ? palette.accentSoft : palette.surface,
+                borderColor: translation ? palette.accent : palette.border,
+                opacity: pressed ? 0.65 : 1,
+              },
+            ]}
+          >
+            {translating ? (
+              <ActivityIndicator size="small" color={palette.accent} />
+            ) : (
+              <Ionicons
+                name={translation ? 'language' : 'language-outline'}
+                size={17}
+                color={translation ? palette.accent : palette.text}
+              />
+            )}
+          </Pressable>
           <Pressable
             onPress={shareArticle}
             hitSlop={10}
@@ -166,7 +298,7 @@ export function ArticleScreen({
             { color: palette.text, fontSize: titleSize, lineHeight: titleLine },
           ]}
         >
-          {article.title}
+          {translation ? translation.title : article.title}
         </Text>
 
         <View style={styles.byline}>
@@ -187,6 +319,12 @@ export function ArticleScreen({
           </Text>
         </View>
 
+        {translation ? (
+          <Text style={[styles.translatedNote, { color: palette.textFaint }]}>
+            机器翻译，可能有误差 · 点右上角语言图标返回原文
+          </Text>
+        ) : null}
+
         {article.cover && !imgFailed ? (
           <Image
             source={{ uri: article.cover }}
@@ -195,7 +333,7 @@ export function ArticleScreen({
           />
         ) : null}
 
-        {keyPoints.length >= 2 ? (
+        {keyPoints.length >= 2 && !translation ? (
           <View
             style={[
               styles.keyCard,
@@ -216,18 +354,33 @@ export function ArticleScreen({
         ) : null}
 
         <View style={styles.prose}>
-          {paragraphs.length > 0 ? (
-            paragraphs.map((p, index) => (
-              <Text
-                key={index}
-                style={[
-                  styles.paragraph,
-                  { color: palette.text, fontSize: font.body, lineHeight: font.line },
-                ]}
-              >
-                {p}
-              </Text>
-            ))
+          {blocks.length > 0 ? (
+            blocks.map((block, index) =>
+              block.kind === 'img' ? (
+                <Image
+                  key={index}
+                  source={{ uri: block.url }}
+                  style={[styles.inlineImage, { backgroundColor: palette.surfaceAlt }]}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Pressable
+                  key={index}
+                  delayLongPress={350}
+                  onLongPress={() => openNoteSheet(block.text)}
+                  style={({ pressed }) => [{ opacity: pressed ? 0.75 : 1 }]}
+                >
+                  <Text
+                    style={[
+                      styles.paragraph,
+                      { color: palette.text, fontSize: font.body, lineHeight: font.line },
+                    ]}
+                  >
+                    {block.text}
+                  </Text>
+                </Pressable>
+              )
+            )
           ) : (
             <Text
               style={[
@@ -247,16 +400,16 @@ export function ArticleScreen({
             { backgroundColor: palette.text, opacity: pressed ? 0.8 : 1 },
           ]}
         >
-          <Text style={{ color: palette.bg, fontSize: 13.5, fontWeight: '700' }}>
-            阅读原文
-          </Text>
-          <Ionicons name="arrow-up-outline" size={14} color={palette.bg} />
+          <Text style={{ color: palette.bg, fontSize: 13, fontWeight: '700' }}>阅读原文</Text>
+          <Ionicons name="arrow-up-outline" size={13} color={palette.bg} />
         </Pressable>
 
         <Text style={[styles.footnote, { color: palette.textFaint }]}>
-          由订阅源提供，保存在本机阅读缓存中
+          由订阅源提供，保存在本机阅读缓存中 · 长按段落可记笔记
         </Text>
       </ScrollView>
+
+      <ActionSheet sheet={noteSheet} onClose={() => setNoteSheet(null)} />
     </View>
   );
 }
@@ -395,13 +548,24 @@ const styles = StyleSheet.create({
   paragraph: {
     letterSpacing: 0.1,
   },
+  inlineImage: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: radius.md,
+  },
+  translatedNote: {
+    marginTop: space.sm,
+    fontSize: 10.5,
+  },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    alignSelf: 'center',
     gap: 6,
-    height: 46,
-    borderRadius: radius.md,
+    height: 40,
+    paddingHorizontal: 18,
+    borderRadius: radius.pill,
     marginTop: space.xl,
   },
   footnote: {

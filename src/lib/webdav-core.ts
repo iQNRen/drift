@@ -1,4 +1,4 @@
-import type { Article, Category, Feed, ReaderFont } from '../types';
+import type { Article, Category, Feed, Note, ReaderFont } from '../types';
 
 export type WebDavConfig = {
   baseUrl: string;
@@ -17,6 +17,7 @@ export type BackupPayload = {
   themeMode: 'light' | 'dark' | 'system';
   readerFont: ReaderFont;
   categories?: Category[];
+  notes?: Note[];
   deletedFeedUrls: string[];
 };
 

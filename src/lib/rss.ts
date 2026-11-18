@@ -47,12 +47,19 @@ function stripTags(html: string): string {
     .trim();
 }
 
-export function toParagraphs(html: string): string {
+export function toParagraphs(html: string, baseUrl?: string): string {
   const cleaned = html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|section|article|li|h[1-6]|blockquote)>/gi, '\n\n')
+    // 保留正文图片：转成段落级标记，阅读页按标记渲染成图片块
+    .replace(/<img[^>]*>/gi, (tag) => {
+      const src = /src=["']([^"']+)["']/i.exec(tag)?.[1];
+      if (!src) return ' ';
+      const url = baseUrl ? absoluteUrl(decodeEntities(src), baseUrl) : decodeEntities(src);
+      return `\n\n[img:${url}]\n\n`;
+    })
     .replace(/<[^>]+>/g, '');
   const text = decodeEntities(cleaned).replace(/\r/g, '');
   return text
@@ -200,7 +207,7 @@ function parseItem(block: string, feedUrl: string, siteUrl: string, atom = false
     firstTag(block, ['description', 'summary']);
   const summaryHtml = firstTag(block, ['description', 'summary', 'content']) || contentHtml;
   const summary = stripTags(summaryHtml).replace(/\s+/g, ' ').slice(0, 220);
-  const content = toParagraphs(contentHtml);
+  const content = toParagraphs(contentHtml, siteUrl || feedUrl);
 
   const author =
     stripTags(firstTag(block, ['dc:creator', 'author', 'name'])) || '';

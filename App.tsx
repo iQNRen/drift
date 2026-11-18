@@ -33,12 +33,14 @@ function Root() {
     ready,
     getSnapshot,
     applyBackup,
+    autoHideTabBar,
     showToast,
   } = useStore();
   const [tab, setTab] = useState<TabKey>('timeline');
   const [articleId, setArticleId] = useState<string | null>(null);
   const [addVisible, setAddVisible] = useState(false);
   const [agentVisible, setAgentVisible] = useState(false);
+  const [tabBarHidden, setTabBarHidden] = useState(false);
   const [fade] = useState(() => new Animated.Value(0));
   const autoSyncRunning = useRef(false);
   const lastAutoSync = useRef(0);
@@ -68,6 +70,11 @@ function Root() {
     });
     return () => sub.remove();
   }, [articleId, tab]);
+
+  // 标签栏隐藏状态由各屏幕的滚动方向上报（hidden={autoHideTabBar && tabBarHidden} 已推导）
+  const handleTabBarVisibility = useCallback((hidden: boolean) => {
+    setTabBarHidden((prev) => (prev === hidden ? prev : hidden));
+  }, []);
 
   const openArticle = useCallback(
     (id: string) => {
@@ -131,17 +138,32 @@ function Root() {
           onOpenArticle={openArticle}
           onAddFeed={() => setAddVisible(true)}
           onOpenAgent={() => setAgentVisible(true)}
+          onTabBarVisibility={handleTabBarVisibility}
         />
       ) : null}
-      {tab === 'feeds' ? <FeedsScreen onAddFeed={() => setAddVisible(true)} /> : null}
+      {tab === 'feeds' ? (
+        <FeedsScreen
+          onAddFeed={() => setAddVisible(true)}
+          onTabBarVisibility={handleTabBarVisibility}
+        />
+      ) : null}
       {tab === 'saved' ? (
-        <SavedScreen onOpenArticle={openArticle} onGoTimeline={() => setTab('timeline')} />
+        <SavedScreen
+          onOpenArticle={openArticle}
+          onGoTimeline={() => setTab('timeline')}
+          onTabBarVisibility={handleTabBarVisibility}
+        />
       ) : null}
       {tab === 'settings' ? (
         <SettingsScreen onAddFeed={() => setAddVisible(true)} />
       ) : null}
 
-      <TabBar active={tab} onChange={setTab} badges={{ timeline: unread }} />
+      <TabBar
+        active={tab}
+        onChange={setTab}
+        badges={{ timeline: unread }}
+        hidden={autoHideTabBar && tabBarHidden}
+      />
 
       {articleId ? (
         <Animated.View
@@ -160,7 +182,12 @@ function Root() {
             },
           ]}
         >
-          <ArticleScreen articleId={articleId} onClose={() => setArticleId(null)} />
+          {/* key=articleId：换文章时整个重挂，翻译/朗读状态天然复位 */}
+          <ArticleScreen
+            key={articleId}
+            articleId={articleId}
+            onClose={() => setArticleId(null)}
+          />
         </Animated.View>
       ) : null}
 

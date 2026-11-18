@@ -14,13 +14,20 @@ import { ActionSheet, type SheetState } from '../components/ActionSheet';
 import { EmptyState } from '../components/EmptyState';
 import { FeedAvatar } from '../components/FeedAvatar';
 import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRefresh';
+import { useTabBarHide } from '../lib/useTabBarHide';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { relativeTime } from '../lib/format';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
 import type { Category, Feed } from '../types';
 
-export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
+export function FeedsScreen({
+  onAddFeed,
+  onTabBarVisibility,
+}: {
+  onAddFeed: () => void;
+  onTabBarVisibility?: (hidden: boolean) => void;
+}) {
   const {
     feeds,
     articles,
@@ -37,6 +44,7 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
   } = useStore();
   const insets = useSafeAreaInsets();
   const webPull = usePullToRefresh(refreshAll, refreshing);
+  const handleTabBarHide = useTabBarHide(onTabBarVisibility);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
@@ -120,6 +128,15 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
           icon: 'add-circle-outline',
           onPress: openAddCategory,
         },
+        {
+          label: '取消订阅',
+          icon: 'trash-outline',
+          destructive: true,
+          onPress: () => {
+            removeFeed(feed.id);
+            showToast(`已移除「${feed.title}」`);
+          },
+        },
       ],
     });
   };
@@ -143,25 +160,6 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
           onPress: () => {
             removeCategory(category.id);
             showToast(`已删除分类「${category.name}」`);
-          },
-        },
-      ],
-    });
-  };
-
-  const openRemoveFeed = (feed: Feed) => {
-    setSheet({
-      type: 'options',
-      title: '取消订阅',
-      subtitle: `确定要移除「${feed.title}」及相关文章吗？`,
-      options: [
-        {
-          label: '移除订阅',
-          icon: 'trash-outline',
-          destructive: true,
-          onPress: () => {
-            removeFeed(feed.id);
-            showToast(`已移除「${feed.title}」`);
           },
         },
       ],
@@ -287,6 +285,11 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
         paddingBottom: 86 + insets.bottom,
       }}
       {...webPull.scrollProps}
+      onScroll={(event) => {
+        webPull.scrollProps.onScroll(event);
+        handleTabBarHide(event);
+      }}
+      scrollEventThrottle={24}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
