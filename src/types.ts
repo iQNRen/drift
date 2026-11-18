@@ -8,6 +8,12 @@ export type Feed = {
   addedAt: number;
   lastFetchedAt: number | null;
   error: string | null;
+  categoryId?: string | null;
+};
+
+export type Category = {
+  id: string;
+  name: string;
 };
 
 export type Article = {
@@ -24,12 +30,17 @@ export type Article = {
   starred: boolean;
 };
 
+export type ReaderFont = 'small' | 'normal' | 'large';
+
 export type AppState = {
   feeds: Feed[];
   articles: Article[];
+  deletedFeedUrls: string[];
   themeMode: 'light' | 'dark' | 'system';
+  readerFont: ReaderFont;
   seededAt: number;
   lastRefreshAt: number | null;
+  categories?: Category[];
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';

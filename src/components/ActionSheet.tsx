@@ -1,0 +1,252 @@
+import React, { useEffect, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from '../store';
+import { radius, space, typeScale } from '../theme';
+
+export type SheetOption = {
+  label: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  destructive?: boolean;
+  current?: boolean;
+  onPress: () => void;
+};
+
+export type SheetState =
+  | {
+      type: 'prompt';
+      title: string;
+      placeholder?: string;
+      initial?: string;
+      submitLabel: string;
+      onSubmit: (text: string) => void;
+    }
+  | {
+      type: 'options';
+      title: string;
+      subtitle?: string;
+      options: SheetOption[];
+    };
+
+export function ActionSheet({
+  sheet,
+  onClose,
+}: {
+  sheet: SheetState | null;
+  onClose: () => void;
+}) {
+  const { palette } = useStore();
+  const insets = useSafeAreaInsets();
+  const [text, setText] = useState('');
+
+  useEffect(() => {
+    if (sheet?.type === 'prompt') setText(sheet.initial ?? '');
+  }, [sheet]);
+
+  if (!sheet) return null;
+
+  const close = () => onClose();
+
+  const submitPrompt = () => {
+    const value = text.trim();
+    if (!value || sheet.type !== 'prompt') return;
+    sheet.onSubmit(value);
+    close();
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={close}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flex}
+      >
+        <Pressable style={styles.overlay} onPress={close}>
+          <Pressable
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: palette.surface,
+                paddingBottom: Math.max(insets.bottom, space.lg) + space.md,
+              },
+            ]}
+            onPress={() => undefined}
+          >
+            <View style={[styles.handle, { backgroundColor: palette.border }]} />
+            <Text style={[styles.title, { color: palette.text }]}>{sheet.title}</Text>
+            {sheet.type === 'options' && sheet.subtitle ? (
+              <Text style={[styles.subtitle, { color: palette.textMuted }]}>{sheet.subtitle}</Text>
+            ) : null}
+
+            {sheet.type === 'prompt' ? (
+              <View
+                style={[
+                  styles.inputWrap,
+                  {
+                    backgroundColor: palette.surfaceAlt,
+                    borderColor: palette.border,
+                  },
+                ]}
+              >
+                <TextInput
+                  value={text}
+                  onChangeText={setText}
+                  autoFocus
+                  placeholder={sheet.placeholder}
+                  placeholderTextColor={palette.textFaint}
+                  returnKeyType="done"
+                  onSubmitEditing={submitPrompt}
+                  style={[styles.input, { color: palette.text }]}
+                />
+              </View>
+            ) : (
+              <ScrollView style={styles.optionList} bounces={false}>
+                {sheet.options.map((option, index) => (
+                  <View key={`${option.label}-${index}`}>
+                    {index > 0 ? (
+                      <View style={[styles.divider, { backgroundColor: palette.border }]} />
+                    ) : null}
+                    <Pressable
+                      onPress={() => {
+                        option.onPress();
+                        close();
+                      }}
+                      style={({ pressed }) => [styles.option, { opacity: pressed ? 0.7 : 1 }]}
+                    >
+                      {option.icon ? (
+                        <Ionicons
+                          name={option.icon}
+                          size={17}
+                          color={option.destructive ? palette.danger : palette.textMuted}
+                        />
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.optionLabel,
+                          {
+                            color: option.destructive
+                              ? palette.danger
+                              : option.current
+                                ? palette.accent
+                                : palette.text,
+                          },
+                        ]}
+                      >
+                        {option.label}
+                      </Text>
+                      {option.current ? (
+                        <Ionicons name="checkmark" size={16} color={palette.accent} />
+                      ) : null}
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+
+            {sheet.type === 'prompt' ? (
+              <>
+                <Pressable
+                  onPress={submitPrompt}
+                  style={({ pressed }) => [
+                    styles.submit,
+                    { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
+                  ]}
+                >
+                  <Text style={{ color: palette.accentText, fontSize: 15, fontWeight: '700' }}>
+                    {sheet.submitLabel}
+                  </Text>
+                </Pressable>
+                <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
+                  <Text style={{ color: palette.textMuted, fontSize: 13, fontWeight: '600' }}>
+                    取消
+                  </Text>
+                </Pressable>
+              </>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  overlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.42)',
+  },
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: space.xl,
+    paddingTop: space.md,
+    gap: space.md,
+  },
+  handle: {
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: space.xs,
+  },
+  title: {
+    fontSize: typeScale.headline + 2,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+  },
+  subtitle: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: -space.sm,
+  },
+  inputWrap: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+  },
+  input: {
+    height: 48,
+    fontSize: 14,
+  },
+  optionList: {
+    maxHeight: 320,
+  },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: 13,
+    paddingHorizontal: 2,
+  },
+  optionLabel: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '600',
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+  },
+  submit: {
+    height: 50,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: space.xs,
+  },
+  cancel: {
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+});

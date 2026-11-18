@@ -10,26 +10,44 @@ import React, {
 import { useColorScheme } from 'react-native';
 import { seedArticles, seedFeeds } from './data/seed';
 import { fetchFeed, hostOf, normalizeFeedUrl } from './lib/rss';
+import { parseOpml } from './lib/opml';
 import { loadState, saveState } from './lib/storage';
+import type { BackupPayload } from './lib/webdav-core';
 import { darkPalette, FEED_COLORS, lightPalette, type Palette, type ThemeMode } from './theme';
-import type { AppState, Article, Feed } from './types';
+import type { AppState, Article, Category, Feed, ReaderFont } from './types';
+
+function feedUrlKey(url: string): string {
+  return url.trim().replace(/\/+$/, '').toLowerCase();
+}
 
 type StoreValue = {
   ready: boolean;
   feeds: Feed[];
   articles: Article[];
+  categories: Category[];
   themeMode: ThemeMode;
+  readerFont: ReaderFont;
   palette: Palette;
   isDark: boolean;
   refreshing: boolean;
   lastRefreshAt: number | null;
+  toast: { id: number; message: string } | null;
   addFeed: (url: string) => Promise<void>;
+  importOpml: (xml: string) => { added: number; skipped: number };
+  applyBackup: (payload: BackupPayload) => void;
+  getSnapshot: () => BackupPayload;
   removeFeed: (id: string) => void;
+  addCategory: (name: string) => string;
+  renameCategory: (id: string, name: string) => void;
+  removeCategory: (id: string) => void;
+  setFeedCategory: (feedId: string, categoryId: string | null) => void;
   refreshAll: () => Promise<void>;
   toggleRead: (id: string) => void;
   toggleStar: (id: string) => void;
   markAllRead: () => void;
   setThemeMode: (mode: ThemeMode) => void;
+  setReaderFont: (font: ReaderFont) => void;
+  showToast: (message: string) => void;
   resetLocal: () => Promise<void>;
 };
 
@@ -38,10 +56,13 @@ const StoreContext = createContext<StoreValue | null>(null);
 function initialState(): AppState {
   return {
     feeds: seedFeeds,
-    articles: seedArticles,
+    articles: [...seedArticles].sort((a, b) => b.publishedAt - a.publishedAt),
+    deletedFeedUrls: [],
     themeMode: 'system',
+    readerFont: 'normal',
     seededAt: Date.now(),
     lastRefreshAt: null,
+    categories: [],
   };
 }
 
@@ -50,16 +71,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(initialState);
   const [ready, setReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   const refreshingRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ id: Date.now(), message });
+    toastTimer.current = setTimeout(() => setToast(null), 2800);
+  }, []);
 
   useEffect(() => {
     let alive = true;
     loadState().then((stored) => {
       if (!alive) return;
       if (stored) {
-        setState(stored);
+        setState({
+          ...stored,
+          readerFont: stored.readerFont ?? 'normal',
+          deletedFeedUrls: stored.deletedFeedUrls ?? [],
+          categories: stored.categories ?? [],
+        });
       } else {
         saveState(stateRef.current);
       }
@@ -87,22 +127,63 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (current.feeds.length === 0) {
       refreshingRef.current = false;
       setRefreshing(false);
+      showToast('还没有订阅源，先添加一个 RSS 地址');
       return;
     }
 
-    const results = await Promise.all(
-      current.feeds.map(async (feed) => {
-        try {
-          const parsed = await fetchFeed(feed.url);
-          return { feed, parsed, error: null as string | null };
-        } catch (err) {
-          return { feed, parsed: null, error: err instanceof Error ? err.message : '抓取失败' };
-        }
-      })
-    );
+    type FetchResult = {
+      feed: Feed;
+      parsed: Awaited<ReturnType<typeof fetchFeed>> | null;
+      error: string | null;
+    };
+
+    const results: FetchResult[] = [];
+    for (let i = 0; i < current.feeds.length; i += 4) {
+      const batch = current.feeds.slice(i, i + 4);
+      const settled = await Promise.all(
+        batch.map(async (feed): Promise<FetchResult> => {
+          try {
+            const parsed = await fetchFeed(feed.url);
+            return { feed, parsed, error: null };
+          } catch (err) {
+            return {
+              feed,
+              parsed: null,
+              error: err instanceof Error ? err.message : '抓取失败',
+            };
+          }
+        })
+      );
+      results.push(...settled);
+    }
 
     const byId = new Map(results.map((r) => [r.feed.id, r]));
     const now = Date.now();
+    const existingLinks = new Set(current.articles.map((a) => a.link));
+    const existingIds = new Set(current.articles.map((a) => a.id));
+    const incoming: Article[] = [];
+
+    results.forEach((r) => {
+      if (!r.parsed) return;
+      r.parsed.items.forEach((item) => {
+        if (existingLinks.has(item.link) || existingIds.has(item.id)) return;
+        existingLinks.add(item.link);
+        existingIds.add(item.id);
+        incoming.push({
+          id: item.id,
+          feedId: r.feed.id,
+          title: item.title,
+          link: item.link,
+          summary: item.summary,
+          content: item.content || item.summary,
+          author: item.author,
+          publishedAt: item.publishedAt,
+          cover: item.cover,
+          read: false,
+          starred: false,
+        });
+      });
+    });
 
     setState((prev) => {
       const feeds = prev.feeds.map((feed) => {
@@ -121,33 +202,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
-      const existingByLink = new Map(prev.articles.map((a) => [a.link, a]));
-      const seenIds = new Set(prev.articles.map((a) => a.id));
-      const incoming: Article[] = [];
-
-      results.forEach((r) => {
-        if (!r.parsed) return;
-        r.parsed.items.forEach((item) => {
-          const old = existingByLink.get(item.link);
-          if (old) return;
-          if (seenIds.has(item.id)) return;
-          seenIds.add(item.id);
-          incoming.push({
-            id: item.id,
-            feedId: r.feed.id,
-            title: item.title,
-            link: item.link,
-            summary: item.summary,
-            content: item.content || item.summary,
-            author: item.author,
-            publishedAt: item.publishedAt,
-            cover: item.cover,
-            read: false,
-            starred: false,
-          });
-        });
-      });
-
       return {
         ...prev,
         feeds,
@@ -156,9 +210,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       };
     });
 
+    const failed = results.filter((r) => !r.parsed).length;
+    if (failed > 0) {
+      showToast(
+        incoming.length > 0
+          ? `${failed} 个源同步失败，其余新增 ${incoming.length} 篇`
+          : `${failed} 个源同步失败，请检查网络或源地址`
+      );
+    } else if (incoming.length > 0) {
+      showToast(`同步完成 · 新增 ${incoming.length} 篇文章`);
+    } else {
+      showToast('已是最新内容');
+    }
+
     refreshingRef.current = false;
     setRefreshing(false);
-  }, []);
+  }, [showToast]);
 
   const addFeed = useCallback(async (input: string) => {
     const url = normalizeFeedUrl(input);
@@ -200,15 +267,160 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       feeds: [...prev.feeds, feed],
       articles: [...newArticles, ...prev.articles].sort((a, b) => b.publishedAt - a.publishedAt),
+      deletedFeedUrls: prev.deletedFeedUrls.filter((u) => feedUrlKey(u) !== feedUrlKey(feed.url)),
     }));
   }, []);
 
   const removeFeed = useCallback((id: string) => {
+    setState((prev) => {
+      const removed = prev.feeds.find((feed) => feed.id === id);
+      const removedKey = removed ? feedUrlKey(removed.url) : '';
+      const hasTombstone =
+        removedKey.length > 0 &&
+        prev.deletedFeedUrls.some((url) => feedUrlKey(url) === removedKey);
+      return {
+        ...prev,
+        feeds: prev.feeds.filter((feed) => feed.id !== id),
+        articles: prev.articles.filter((article) => article.feedId !== id),
+        deletedFeedUrls:
+          removed && !hasTombstone ? [...prev.deletedFeedUrls, removed.url] : prev.deletedFeedUrls,
+      };
+    });
+  }, []);
+
+  const addCategory = useCallback((name: string) => {
+    const trimmed = name.trim();
+    const existing = stateRef.current.categories?.find(
+      (c) => c.name.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (existing) return existing.id;
+    const category: Category = {
+      id: `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+    };
     setState((prev) => ({
       ...prev,
-      feeds: prev.feeds.filter((f) => f.id !== id),
-      articles: prev.articles.filter((a) => a.feedId !== id),
+      categories: [...(prev.categories ?? []), category],
     }));
+    return category.id;
+  }, []);
+
+  const renameCategory = useCallback((id: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setState((prev) => ({
+      ...prev,
+      categories: (prev.categories ?? []).map((c) => (c.id === id ? { ...c, name: trimmed } : c)),
+    }));
+  }, []);
+
+  const removeCategory = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      categories: (prev.categories ?? []).filter((c) => c.id !== id),
+      feeds: prev.feeds.map((f) => (f.categoryId === id ? { ...f, categoryId: null } : f)),
+    }));
+  }, []);
+
+  const setFeedCategory = useCallback((feedId: string, categoryId: string | null) => {
+    setState((prev) => ({
+      ...prev,
+      feeds: prev.feeds.map((f) => (f.id === feedId ? { ...f, categoryId } : f)),
+    }));
+  }, []);
+
+  const importOpml = useCallback((xml: string) => {
+    const items = parseOpml(xml);
+    const current = stateRef.current;
+    const known = new Set(current.feeds.map((f) => f.url.replace(/\/+$/, '').toLowerCase()));
+    const newFeeds: Feed[] = [];
+    let skipped = 0;
+
+    items.forEach((item, index) => {
+      const url = normalizeFeedUrl(item.xmlUrl);
+      if (!/^https?:\/\/.+/i.test(url)) {
+        skipped += 1;
+        return;
+      }
+      const key = url.replace(/\/+$/, '').toLowerCase();
+      if (known.has(key)) {
+        skipped += 1;
+        return;
+      }
+      known.add(key);
+      newFeeds.push({
+        id: `feed-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}-${index}`,
+        title: item.title && item.title !== url ? item.title : hostOf(url) || url,
+        url,
+        siteUrl: item.htmlUrl || url,
+        description: hostOf(url),
+        color: FEED_COLORS[(current.feeds.length + newFeeds.length) % FEED_COLORS.length],
+        addedAt: Date.now(),
+        lastFetchedAt: null,
+        error: null,
+      });
+    });
+
+    if (newFeeds.length > 0) {
+      setState((prev) => {
+        const addedKeys = new Set(newFeeds.map((feed) => feedUrlKey(feed.url)));
+        return {
+          ...prev,
+          feeds: [...prev.feeds, ...newFeeds],
+          deletedFeedUrls: prev.deletedFeedUrls.filter((url) => !addedKeys.has(feedUrlKey(url))),
+        };
+      });
+    }
+    return { added: newFeeds.length, skipped };
+  }, []);
+
+  const applyBackup = useCallback((payload: BackupPayload) => {
+    const feeds = payload.feeds.filter(
+      (feed) => feed && typeof feed.id === 'string' && typeof feed.url === 'string'
+    );
+    const feedIds = new Set(feeds.map((feed) => feed.id));
+    const articles = payload.articles
+      .filter(
+        (article) =>
+          article &&
+          typeof article.id === 'string' &&
+          typeof article.title === 'string' &&
+          feedIds.has(article.feedId)
+      )
+      .map((article) => ({
+        ...article,
+        read: Boolean(article.read),
+        starred: Boolean(article.starred),
+      }))
+      .sort((a, b) => b.publishedAt - a.publishedAt);
+
+    setState((prev) => ({
+      ...prev,
+      feeds,
+      articles,
+      themeMode: payload.themeMode ?? prev.themeMode,
+      readerFont: payload.readerFont ?? prev.readerFont,
+      categories: Array.isArray(payload.categories) ? payload.categories : prev.categories ?? [],
+      deletedFeedUrls: Array.isArray(payload.deletedFeedUrls)
+        ? payload.deletedFeedUrls
+        : prev.deletedFeedUrls,
+      lastRefreshAt: Date.now(),
+    }));
+  }, []);
+
+  const getSnapshot = useCallback((): BackupPayload => {
+    const current = stateRef.current;
+    return {
+      version: 1,
+      app: 'drift',
+      exportedAt: Date.now(),
+      feeds: current.feeds,
+      articles: current.articles,
+      themeMode: current.themeMode,
+      readerFont: current.readerFont,
+      categories: current.categories ?? [],
+      deletedFeedUrls: current.deletedFeedUrls,
+    };
   }, []);
 
   const toggleRead = useCallback((id: string) => {
@@ -236,6 +448,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, themeMode: mode }));
   }, []);
 
+  const setReaderFont = useCallback((font: ReaderFont) => {
+    setState((prev) => ({ ...prev, readerFont: font }));
+  }, []);
+
   const resetLocal = useCallback(async () => {
     const fresh = initialState();
     setState(fresh);
@@ -247,36 +463,60 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ready,
       feeds: state.feeds,
       articles: state.articles,
+      categories: state.categories ?? [],
       themeMode: state.themeMode,
+      readerFont: state.readerFont,
       palette,
       isDark,
       refreshing,
       lastRefreshAt: state.lastRefreshAt,
+      toast,
       addFeed,
+      importOpml,
+      applyBackup,
+      getSnapshot,
       removeFeed,
+      addCategory,
+      renameCategory,
+      removeCategory,
+      setFeedCategory,
       refreshAll,
       toggleRead,
       toggleStar,
       markAllRead,
       setThemeMode,
+      setReaderFont,
+      showToast,
       resetLocal,
     }),
     [
       ready,
       state.feeds,
       state.articles,
+      state.categories,
       state.themeMode,
+      state.readerFont,
       state.lastRefreshAt,
       palette,
       isDark,
       refreshing,
+      toast,
       addFeed,
+      importOpml,
+      applyBackup,
+      getSnapshot,
       removeFeed,
+      addCategory,
+      renameCategory,
+      removeCategory,
+      setFeedCategory,
       refreshAll,
       toggleRead,
       toggleStar,
       markAllRead,
       setThemeMode,
+      setReaderFont,
+      showToast,
       resetLocal,
     ]
   );

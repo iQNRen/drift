@@ -65,10 +65,15 @@ export function toParagraphs(html: string): string {
 
 function firstTag(block: string, names: string[]): string {
   for (const name of names) {
-    const cdata = new RegExp(`<${name}[^>]*>\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>\\s*</${name}>`, 'i').exec(block);
-    if (cdata) return cdata[1].trim();
-    const plain = new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, 'i').exec(block);
-    if (plain) return decodeEntities(plain[1]).trim();
+    const re = new RegExp(
+      `<${name}\\b[^>]*>(?:\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>\\s*|([\\s\\S]*?))</${name}>`,
+      'i'
+    );
+    const hit = re.exec(block);
+    if (hit) {
+      const value = hit[1] ?? hit[2] ?? '';
+      return decodeEntities(value).trim();
+    }
   }
   return '';
 }
@@ -101,6 +106,20 @@ function pickCover(html: string, block: string, base: string): string | null {
   const img = /<img[^>]+src=["']([^"']+)["']/i.exec(html);
   if (img) return absoluteUrl(decodeEntities(img[1]), base);
   return null;
+}
+
+function findAlternateLink(xml: string): string {
+  const re = /<link\b[^>]*>/gi;
+  let match = re.exec(xml);
+  while (match) {
+    const tag = match[0];
+    if (/rel=["']alternate["']/i.test(tag)) {
+      const href = /href=["']([^"']+)["']/i.exec(tag)?.[1];
+      if (href) return href;
+    }
+    match = re.exec(xml);
+  }
+  return '';
 }
 
 function hash(input: string): string {
@@ -144,7 +163,7 @@ export function parseFeed(xml: string, feedUrl: string): ParsedFeed {
     firstTag(channel ?? '', ['link']) ||
     (firstAttr(xml, ['feed'], 'xml:base') || '') ||
     '';
-  const atomLink = /<link[^>]+rel=["']alternate["'][^>]*href=["']([^"']+)["']/i.exec(xml)?.[1] ?? '';
+  const atomLink = findAlternateLink(xml);
   const siteUrl = absoluteUrl(atomLink || siteUrlRaw, feedUrl);
   const description = stripTags(firstTag(container, ['description', 'subtitle'])).slice(0, 160);
 
@@ -170,9 +189,7 @@ export function parseFeed(xml: string, feedUrl: string): ParsedFeed {
 function parseItem(block: string, feedUrl: string, siteUrl: string, atom = false): ParsedArticle {
   const title = stripTags(firstTag(block, ['title'])) || '无标题';
   let link = atom
-    ? /<link[^>]+rel=["']alternate["'][^>]*href=["']([^"']+)["']/i.exec(block)?.[1] ??
-      /<link[^>]+href=["']([^"']+)["']/i.exec(block)?.[1] ??
-      ''
+    ? findAlternateLink(block) || firstAttr(block, ['link'], 'href') || ''
     : firstTag(block, ['link']);
   if (!link) link = firstTag(block, ['guid', 'id']);
   link = absoluteUrl(link.trim(), siteUrl || feedUrl);

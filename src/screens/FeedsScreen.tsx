@@ -1,24 +1,44 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActionSheet, type SheetState } from '../components/ActionSheet';
 import { EmptyState } from '../components/EmptyState';
 import { FeedAvatar } from '../components/FeedAvatar';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { relativeTime } from '../lib/format';
 import { useStore } from '../store';
-import { radius, space, typeScale } from '../theme';
+import { radius, space } from '../theme';
+import type { Category, Feed } from '../types';
 
 export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
-  const { feeds, articles, palette, refreshing, refreshAll, removeFeed } = useStore();
+  const {
+    feeds,
+    articles,
+    categories,
+    palette,
+    refreshing,
+    refreshAll,
+    removeFeed,
+    addCategory,
+    renameCategory,
+    removeCategory,
+    setFeedCategory,
+    showToast,
+  } = useStore();
   const insets = useSafeAreaInsets();
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const [sheet, setSheet] = useState<SheetState | null>(null);
 
   const stats = useMemo(() => {
     const unread = articles.filter((a) => !a.read).length;
@@ -26,18 +46,243 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
     return { feeds: feeds.length, unread, starred };
   }, [articles, feeds.length]);
 
-  const confirmRemove = (id: string, title: string) => {
-    Alert.alert('取消订阅', `确定要移除「${title}」及相关文章吗？`, [
-      { text: '取消', style: 'cancel' },
-      { text: '移除', style: 'destructive', onPress: () => removeFeed(id) },
-    ]);
+  const catList = useMemo(() => categories ?? [], [categories]);
+  const ungrouped = useMemo(() => feeds.filter((f) => !f.categoryId), [feeds]);
+  const byCat = useMemo(() => {
+    const map = new Map<string, Feed[]>();
+    for (const feed of feeds) {
+      if (!feed.categoryId) continue;
+      const arr = map.get(feed.categoryId) ?? [];
+      arr.push(feed);
+      map.set(feed.categoryId, arr);
+    }
+    return map;
+  }, [feeds]);
+
+  const unreadOf = (feedId: string) => articles.filter((a) => a.feedId === feedId && !a.read).length;
+
+  const openAddCategory = () => {
+    setSheet({
+      type: 'prompt',
+      title: '新建分类',
+      placeholder: '分类名称，例如：科技、新闻',
+      submitLabel: '创建',
+      onSubmit: (name) => {
+        const id = addCategory(name);
+        showToast(`已创建分类「${name}」`);
+        setCollapsed((prev) => ({ ...prev, [id]: false }));
+      },
+    });
+  };
+
+  const openRenameCategory = (category: Category) => {
+    setSheet({
+      type: 'prompt',
+      title: '重命名分类',
+      placeholder: '分类名称',
+      initial: category.name,
+      submitLabel: '保存',
+      onSubmit: (name) => {
+        renameCategory(category.id, name);
+        showToast(`已重命名为「${name}」`);
+      },
+    });
+  };
+
+  const openMoveFeed = (feed: Feed) => {
+    setSheet({
+      type: 'options',
+      title: '移动到分类',
+      subtitle: feed.title,
+      options: [
+        {
+          label: '未分类',
+          icon: 'layers-outline',
+          current: !feed.categoryId,
+          onPress: () => {
+            setFeedCategory(feed.id, null);
+            showToast(`「${feed.title}」已移到未分类`);
+          },
+        },
+        ...catList.map((category) => ({
+          label: category.name,
+          icon: 'folder-outline' as const,
+          current: feed.categoryId === category.id,
+          onPress: () => {
+            setFeedCategory(feed.id, category.id);
+            showToast(`「${feed.title}」已移到「${category.name}」`);
+          },
+        })),
+        {
+          label: '新建分类…',
+          icon: 'add-circle-outline',
+          onPress: openAddCategory,
+        },
+      ],
+    });
+  };
+
+  const openCategoryActions = (category: Category) => {
+    const count = byCat.get(category.id)?.length ?? 0;
+    setSheet({
+      type: 'options',
+      title: category.name,
+      subtitle: `${count} 个订阅源`,
+      options: [
+        {
+          label: '重命名',
+          icon: 'create-outline',
+          onPress: () => openRenameCategory(category),
+        },
+        {
+          label: '删除分类',
+          icon: 'trash-outline',
+          destructive: true,
+          onPress: () => {
+            removeCategory(category.id);
+            showToast(`已删除分类「${category.name}」`);
+          },
+        },
+      ],
+    });
+  };
+
+  const openRemoveFeed = (feed: Feed) => {
+    setSheet({
+      type: 'options',
+      title: '取消订阅',
+      subtitle: `确定要移除「${feed.title}」及相关文章吗？`,
+      options: [
+        {
+          label: '移除订阅',
+          icon: 'trash-outline',
+          destructive: true,
+          onPress: () => {
+            removeFeed(feed.id);
+            showToast(`已移除「${feed.title}」`);
+          },
+        },
+      ],
+    });
+  };
+
+  const commitRename = () => {
+    if (renamingId && renameText.trim()) renameCategory(renamingId, renameText.trim());
+    setRenamingId(null);
+    setRenameText('');
+  };
+
+  const renderFeedRow = (feed: Feed) => {
+    const unread = unreadOf(feed.id);
+    return (
+      <Pressable
+        onLongPress={() => openMoveFeed(feed)}
+        onPress={() => openMoveFeed(feed)}
+        delayLongPress={380}
+        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
+      >
+        <FeedAvatar feed={feed} size={34} />
+        <View style={styles.rowText}>
+          <Text numberOfLines={1} style={[styles.rowTitle, { color: palette.text }]}>
+            {feed.title}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: feed.error ? palette.danger : palette.textMuted,
+              fontSize: 11.5,
+            }}
+          >
+            {feed.error
+              ? `同步失败 · ${feed.error}`
+              : feed.lastFetchedAt
+                ? `${relativeTime(feed.lastFetchedAt)}更新 · ${feed.description || feed.siteUrl}`
+                : feed.description || feed.siteUrl}
+          </Text>
+        </View>
+        {unread > 0 ? (
+          <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '800' }}>{unread}</Text>
+        ) : (
+          <Ionicons name="checkmark" size={14} color={palette.textFaint} />
+        )}
+        <Ionicons name="chevron-forward" size={14} color={palette.textFaint} />
+      </Pressable>
+    );
+  };
+
+  const renderCategory = (category: Category) => {
+    const groupFeeds = byCat.get(category.id) ?? [];
+    const isCollapsed = collapsed[category.id];
+    const groupUnread = groupFeeds.reduce((sum, feed) => sum + unreadOf(feed.id), 0);
+    return (
+      <View key={category.id}>
+        <Pressable
+          onPress={() => setCollapsed((prev) => ({ ...prev, [category.id]: !prev[category.id] }))}
+          onLongPress={() => openCategoryActions(category)}
+          delayLongPress={380}
+          style={({ pressed }) => [styles.groupHead, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Ionicons
+            name={isCollapsed ? 'folder-outline' : 'folder-open-outline'}
+            size={15}
+            color={palette.textMuted}
+          />
+          <Text style={[styles.groupTitle, { color: palette.text }]} numberOfLines={1}>
+            {category.name}
+          </Text>
+          {groupUnread > 0 ? (
+            <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '800' }}>
+              {groupUnread}
+            </Text>
+          ) : (
+            <Text style={{ color: palette.textFaint, fontSize: 11.5 }}>{groupFeeds.length}</Text>
+          )}
+          <Ionicons
+            name={isCollapsed ? 'chevron-down' : 'chevron-up'}
+            size={14}
+            color={palette.textFaint}
+          />
+        </Pressable>
+
+        {renamingId === category.id ? (
+          <View style={[styles.renameRow, { backgroundColor: palette.surfaceAlt }]}>
+            <TextInput
+              value={renameText}
+              onChangeText={setRenameText}
+              autoFocus
+              onSubmitEditing={commitRename}
+              style={[styles.renameInput, { color: palette.text }]}
+              placeholder="分类名称"
+              placeholderTextColor={palette.textFaint}
+              returnKeyType="done"
+            />
+            <Pressable hitSlop={8} onPress={commitRename}>
+              <Ionicons name="checkmark-circle" size={20} color={palette.accent} />
+            </Pressable>
+          </View>
+        ) : null}
+
+        {!isCollapsed ? (
+          <View style={[styles.list, { backgroundColor: palette.surface }]}>
+            {groupFeeds.map((feed, index) => (
+              <View key={feed.id}>
+                {index > 0 ? (
+                  <View style={[styles.divider, { backgroundColor: palette.border }]} />
+                ) : null}
+                {renderFeedRow(feed)}
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    );
   };
 
   return (
     <ScrollView
       contentContainerStyle={{
         paddingTop: insets.top + space.xs,
-        paddingBottom: 120 + insets.bottom,
+        paddingBottom: 86 + insets.bottom,
       }}
       refreshControl={
         <RefreshControl
@@ -52,27 +297,44 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
       <ScreenHeader
         eyebrow="LIBRARY"
         title="订阅源"
-        subtitle="长按订阅源可移除，下拉同步全部"
+        subtitle="点击订阅源可移动分类 · 长按分类可管理"
         right={
           <Pressable
-            onPress={onAddFeed}
+            onPress={() =>
+              setSheet({
+                type: 'options',
+                title: '新建',
+                options: [
+                  {
+                    label: '添加订阅源',
+                    icon: 'add-circle-outline',
+                    onPress: onAddFeed,
+                  },
+                  {
+                    label: '新建分类',
+                    icon: 'folder-open-outline',
+                    onPress: openAddCategory,
+                  },
+                ],
+              })
+            }
             style={({ pressed }) => [
-              styles.circleButton,
+              styles.addButton,
               { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
             ]}
           >
-            <Text style={{ color: palette.accentText, fontSize: 22, marginTop: -2 }}>＋</Text>
+            <Ionicons name="add" size={21} color={palette.accentText} />
           </Pressable>
         }
       />
 
-      <View style={styles.statsRow}>
-        <StatCard label="订阅" value={stats.feeds} palette={palette} />
-        <StatCard label="未读" value={stats.unread} palette={palette} inverted />
-        <StatCard label="收藏" value={stats.starred} palette={palette} />
+      <View style={[styles.statsCard, { backgroundColor: palette.surface }]}>
+        <Stat label="订阅" value={stats.feeds} palette={palette} />
+        <View style={[styles.statDivider, { backgroundColor: palette.border }]} />
+        <Stat label="未读" value={stats.unread} palette={palette} accent />
+        <View style={[styles.statDivider, { backgroundColor: palette.border }]} />
+        <Stat label="收藏" value={stats.starred} palette={palette} />
       </View>
-
-      <Text style={[styles.sectionLabel, { color: palette.textMuted }]}>全部订阅</Text>
 
       {feeds.length === 0 ? (
         <EmptyState
@@ -83,178 +345,170 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
           onAction={onAddFeed}
         />
       ) : (
-        <View style={styles.list}>
-          {feeds.map((feed) => {
-            const unread = articles.filter((a) => a.feedId === feed.id && !a.read).length;
-            return (
-              <Pressable
-                key={feed.id}
-                onLongPress={() => confirmRemove(feed.id, feed.title)}
-                delayLongPress={380}
-                style={({ pressed }) => [
-                  styles.row,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.border,
-                    opacity: pressed ? 0.8 : 1,
-                  },
-                ]}
-              >
-                <FeedAvatar feed={feed} size={42} />
-                <View style={styles.rowText}>
-                  <Text numberOfLines={1} style={[styles.rowTitle, { color: palette.text }]}>
-                    {feed.title}
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: feed.error ? palette.danger : palette.textMuted,
-                      fontSize: typeScale.caption,
-                    }}
-                  >
-                    {feed.error
-                      ? `同步失败 · ${feed.error}`
-                      : feed.lastFetchedAt
-                        ? `${relativeTime(feed.lastFetchedAt)}更新 · ${feed.description || feed.siteUrl}`
-                        : feed.description || feed.siteUrl}
-                  </Text>
+        <>
+          {catList.map((category) => renderCategory(category))}
+
+          <View
+            style={[
+              styles.ungroupedHead,
+              { paddingTop: catList.length > 0 ? space.md : space.xl },
+            ]}
+          >
+            <Ionicons name="layers-outline" size={14} color={palette.textFaint} />
+            <Text style={[styles.groupTitle, { color: palette.textMuted }]}>未分类</Text>
+            <Text style={{ color: palette.textFaint, fontSize: 11.5 }}>{ungrouped.length}</Text>
+          </View>
+
+          {ungrouped.length > 0 ? (
+            <View style={[styles.list, { backgroundColor: palette.surface }]}>
+              {ungrouped.map((feed, index) => (
+                <View key={feed.id}>
+                  {index > 0 ? (
+                    <View style={[styles.divider, { backgroundColor: palette.border }]} />
+                  ) : null}
+                  {renderFeedRow(feed)}
                 </View>
-                {unread > 0 ? (
-                  <View style={[styles.badge, { backgroundColor: palette.accentSoft }]}>
-                    <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '800' }}>
-                      {unread}
-                    </Text>
-                  </View>
-                ) : (
-                  <Text style={{ color: palette.textFaint, fontSize: 12 }}>✓</Text>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={[styles.tip, { color: palette.textFaint }]}>
+              所有订阅源都已归档到分类。长按分类可重命名或删除。
+            </Text>
+          )}
+        </>
       )}
 
       <Text style={[styles.tip, { color: palette.textFaint }]}>
         所有数据都保存在本机，不经过任何服务器。
       </Text>
+
+      <ActionSheet sheet={sheet} onClose={() => setSheet(null)} />
     </ScrollView>
   );
 }
 
-function StatCard({
+function Stat({
   label,
   value,
   palette,
-  inverted,
+  accent,
 }: {
   label: string;
   value: number;
   palette: ReturnType<typeof useStore>['palette'];
-  inverted?: boolean;
+  accent?: boolean;
 }) {
   return (
-    <View
-      style={[
-        styles.statCard,
-        {
-          backgroundColor: inverted ? palette.text : palette.surface,
-          borderColor: inverted ? palette.text : palette.border,
-        },
-      ]}
-    >
-      <Text
-        style={[
-          styles.statValue,
-          { color: inverted ? palette.bg : palette.text },
-        ]}
-      >
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, { color: accent ? palette.accent : palette.text }]}>
         {value}
       </Text>
-      <Text
-        style={[
-          styles.statLabel,
-          { color: inverted ? palette.bg : palette.textMuted, opacity: inverted ? 0.7 : 1 },
-        ]}
-      >
-        {label}
-      </Text>
+      <Text style={[styles.statLabel, { color: palette.textMuted }]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  circleButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  headerActions: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  addButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statsRow: {
+  statsCard: {
     flexDirection: 'row',
-    gap: space.sm,
-    paddingHorizontal: space.xl,
-    paddingTop: space.lg,
-  },
-  statCard: {
-    flex: 1,
+    marginHorizontal: space.xl,
+    marginTop: space.lg,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: space.md + 2,
-    paddingHorizontal: space.md,
-    gap: 2,
+  },
+  stat: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 1,
   },
   statValue: {
-    fontSize: 26,
+    fontSize: 21,
     fontWeight: '800',
-    letterSpacing: -0.8,
+    letterSpacing: -0.6,
   },
   statLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
-    letterSpacing: 0.4,
   },
-  sectionLabel: {
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    marginVertical: space.sm,
+  },
+  groupHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
     paddingHorizontal: space.xl,
     paddingTop: space.xl,
     paddingBottom: space.sm,
-    fontSize: typeScale.caption,
+  },
+  ungroupedHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: space.xl,
+    paddingBottom: space.sm,
+  },
+  groupTitle: {
+    flex: 1,
+    fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
+  },
+  renameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    marginHorizontal: space.xl,
+    marginBottom: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+  },
+  renameInput: {
+    flex: 1,
+    fontSize: 13,
+    paddingVertical: 8,
   },
   list: {
-    paddingHorizontal: space.xl,
-    gap: space.sm,
+    marginHorizontal: space.xl,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    padding: space.md,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.md + 2,
+    paddingVertical: space.md,
   },
   rowText: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   rowTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14.5,
+    fontWeight: '600',
     letterSpacing: -0.2,
   },
-  badge: {
-    minWidth: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 7,
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 58,
   },
   tip: {
     paddingHorizontal: space.xl,
-    paddingTop: space.xl,
-    fontSize: 11.5,
-    lineHeight: 17,
+    paddingTop: space.lg,
+    fontSize: 10.5,
+    lineHeight: 16,
   },
 });

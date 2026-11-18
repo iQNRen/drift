@@ -34,7 +34,7 @@ export function ScreenHeader({
 const styles = StyleSheet.create({
   wrap: {
     paddingHorizontal: space.xl,
-    paddingTop: space.sm,
+    paddingTop: space.xs,
   },
   row: {
     flexDirection: 'row',
@@ -44,25 +44,25 @@ const styles = StyleSheet.create({
   },
   left: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   eyebrow: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 2.4,
+    letterSpacing: 2.2,
   },
   title: {
     fontSize: typeScale.hero,
-    lineHeight: 40,
+    lineHeight: 33,
     fontWeight: '800',
-    letterSpacing: -1.2,
+    letterSpacing: -0.9,
   },
   subtitle: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 12.5,
+    lineHeight: 18,
     fontWeight: '500',
   },
   right: {
-    paddingTop: 18,
+    paddingTop: 14,
   },
 });

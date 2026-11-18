@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import type { Article, Feed } from '../types';
 import { useStore } from '../store';
-import { radius, space, typeScale } from '../theme';
+import { radius, space } from '../theme';
 import { relativeTime } from '../lib/format';
 import { FeedAvatar } from './FeedAvatar';
 
@@ -28,32 +29,40 @@ export function ArticleCard({
         styles.card,
         {
           backgroundColor: palette.surface,
-          borderColor: palette.border,
           opacity: pressed ? 0.86 : 1,
-          transform: [{ scale: pressed ? 0.995 : 1 }],
         },
       ]}
     >
       <View style={styles.body}>
         <View style={styles.meta}>
-          <FeedAvatar feed={feed} size={18} />
-          <Text
-            numberOfLines={1}
-            style={[styles.source, { color: feed?.color ?? palette.textMuted }]}
-          >
+          <FeedAvatar feed={feed} size={15} />
+          <Text numberOfLines={1} style={[styles.source, { color: palette.textMuted }]}>
             {feed?.title ?? '未知订阅源'}
           </Text>
           <Text style={[styles.dot, { color: palette.textFaint }]}>·</Text>
-          <Text style={[styles.time, { color: palette.textMuted }]}>
+          <Text style={[styles.time, { color: palette.textFaint }]}>
             {relativeTime(article.publishedAt)}
           </Text>
           {!article.read ? (
             <View style={[styles.unread, { backgroundColor: palette.accent }]} />
           ) : null}
+          {onToggleStar ? (
+            <Pressable
+              hitSlop={10}
+              onPress={onToggleStar}
+              style={({ pressed }) => [styles.starBtn, { opacity: pressed ? 0.5 : 1 }]}
+            >
+              <Ionicons
+                name={article.starred ? 'star' : 'star-outline'}
+                size={15}
+                color={article.starred ? palette.accent : palette.textFaint}
+              />
+            </Pressable>
+          ) : null}
         </View>
 
         <Text
-          numberOfLines={3}
+          numberOfLines={2}
           style={[styles.title, { color: article.read ? palette.textMuted : palette.text }]}
         >
           {article.title}
@@ -69,39 +78,9 @@ export function ArticleCard({
       {showCover ? (
         <Image
           source={{ uri: article.cover as string }}
-          style={styles.cover}
+          style={[styles.cover, { backgroundColor: palette.surfaceAlt }]}
           onError={() => setImgFailed(true)}
         />
-      ) : (
-        <View
-          style={[
-            styles.cover,
-            styles.coverFallback,
-            { backgroundColor: `${feed?.color ?? palette.accent}14` },
-          ]}
-        >
-          <View style={[styles.coverOrb, { backgroundColor: `${feed?.color ?? palette.accent}33` }]} />
-          <Text style={[styles.coverGlyph, { color: feed?.color ?? palette.accent }]}>
-            {(feed?.title ?? 'R').slice(0, 1)}
-          </Text>
-        </View>
-      )}
-
-      {onToggleStar ? (
-        <Pressable
-          hitSlop={10}
-          onPress={onToggleStar}
-          style={({ pressed }) => [styles.star, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text
-            style={{
-              fontSize: 13,
-              color: article.starred ? palette.accent : palette.textFaint,
-            }}
-          >
-            {article.starred ? '★' : '☆'}
-          </Text>
-        </Pressable>
       ) : null}
     </Pressable>
   );
@@ -111,14 +90,12 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: space.md,
+    padding: space.md + 2,
     gap: space.md,
   },
   body: {
     flex: 1,
-    justifyContent: 'space-between',
-    gap: 6,
+    gap: 5,
   },
   meta: {
     flexDirection: 'row',
@@ -126,59 +103,39 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   source: {
-    fontSize: typeScale.micro,
-    fontWeight: '700',
-    maxWidth: 120,
+    fontSize: 10.5,
+    fontWeight: '600',
+    maxWidth: 130,
   },
   dot: {
-    fontSize: typeScale.micro,
+    fontSize: 10,
   },
   time: {
-    fontSize: typeScale.micro,
+    fontSize: 10.5,
   },
   unread: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginLeft: 2,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    marginLeft: 1,
+  },
+  starBtn: {
+    padding: 2,
   },
   title: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '650',
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: '600',
     letterSpacing: -0.2,
   },
   summary: {
-    fontSize: typeScale.caption,
+    fontSize: 12.5,
     lineHeight: 18,
   },
   cover: {
-    width: 82,
-    height: 82,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(0,0,0,0.04)',
-  },
-  coverFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  coverOrb: {
-    position: 'absolute',
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    right: -18,
-    bottom: -22,
-  },
-  coverGlyph: {
-    fontSize: 26,
-    fontWeight: '800',
-    opacity: 0.75,
-  },
-  star: {
-    position: 'absolute',
-    right: 18,
-    bottom: 10,
+    width: 62,
+    height: 62,
+    borderRadius: 10,
+    alignSelf: 'center',
   },
 });

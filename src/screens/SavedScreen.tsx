@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArticleCard } from '../components/ArticleCard';
 import { EmptyState } from '../components/EmptyState';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SwipeableRow } from '../components/SwipeableRow';
 import { useStore } from '../store';
 import { space } from '../theme';
 
@@ -14,7 +15,15 @@ export function SavedScreen({
   onOpenArticle: (id: string) => void;
   onGoTimeline: () => void;
 }) {
-  const { articles, feeds, palette, toggleStar } = useStore();
+  const {
+    articles,
+    feeds,
+    palette,
+    toggleStar,
+    toggleRead,
+    refreshing,
+    refreshAll,
+  } = useStore();
   const insets = useSafeAreaInsets();
 
   const saved = useMemo(
@@ -29,8 +38,17 @@ export function SavedScreen({
       keyExtractor={(item) => item.id}
       contentContainerStyle={{
         paddingTop: insets.top + space.xs,
-        paddingBottom: 120 + insets.bottom,
+        paddingBottom: 86 + insets.bottom,
       }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={refreshAll}
+          tintColor={palette.accent}
+          colors={[palette.accent]}
+          progressBackgroundColor={palette.surface}
+        />
+      }
       ListHeaderComponent={
         <View>
           <ScreenHeader
@@ -45,12 +63,31 @@ export function SavedScreen({
       }
       renderItem={({ item }) => (
         <View style={styles.cardWrap}>
-          <ArticleCard
-            article={item}
-            feed={feedById.get(item.feedId)}
-            onPress={() => onOpenArticle(item.id)}
-            onToggleStar={() => toggleStar(item.id)}
-          />
+          <SwipeableRow
+            actions={[
+              {
+                key: 'read',
+                icon: item.read ? 'mail-outline' : 'checkmark',
+                label: item.read ? '标未读' : '标已读',
+                color: palette.accent,
+                onPress: () => toggleRead(item.id),
+              },
+              {
+                key: 'star',
+                icon: 'star-outline',
+                label: '取消收藏',
+                color: palette.danger,
+                onPress: () => toggleStar(item.id),
+              },
+            ]}
+          >
+            <ArticleCard
+              article={item}
+              feed={feedById.get(item.feedId)}
+              onPress={() => onOpenArticle(item.id)}
+              onToggleStar={() => toggleStar(item.id)}
+            />
+          </SwipeableRow>
         </View>
       )}
       ItemSeparatorComponent={() => <View style={{ height: space.sm + 2 }} />}

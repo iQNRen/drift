@@ -12,6 +12,11 @@ export function relativeTime(ts: number): string {
   return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
 }
 
+export function clockTime(ts: number): string {
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 export function fullDate(ts: number): string {
   const d = new Date(ts);
   return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;

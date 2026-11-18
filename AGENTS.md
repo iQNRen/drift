@@ -25,9 +25,13 @@ Run lint and typecheck before declaring any task done.
 
 ## Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- This project intentionally uses a lightweight state-machine navigator in `App.tsx` (a floating tab bar plus a full-screen article overlay) instead of Expo Router. It keeps the dependency footprint small (blank template, installable on a slow network) and every screen is a plain component under `src/screens/`.
+- Add new screens as components in `src/screens/` and wire them into `App.tsx`; do not introduce `expo-router` unless the task explicitly asks for deep linking.
+
+## Data & parsing
+
+- Local-first only: AsyncStorage is the sole persistence layer (`src/lib/storage.ts`), and feeds are fetched directly from the device.
+- RSS/Atom parsing must stay dependency-free (`src/lib/rss.ts`). Do not add XML or HTML parser libraries; improve the existing regex-based parser and keep the Node smoke test in `scripts/test-rss.mjs` passing.
 
 ## Building with EAS
 

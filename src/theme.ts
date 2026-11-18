@@ -1,3 +1,5 @@
+import type { ReaderFont } from './types';
+
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type Palette = {
@@ -16,40 +18,40 @@ export type Palette = {
 };
 
 export const lightPalette: Palette = {
-  bg: '#FAF8F4',
+  bg: '#F5F4F0',
   surface: '#FFFFFF',
-  surfaceAlt: '#F1EEE7',
-  text: '#191714',
-  textMuted: '#7D776C',
-  textFaint: '#B3AC9F',
-  border: '#E9E4DA',
+  surfaceAlt: '#EEECE6',
+  text: '#161513',
+  textMuted: '#76736B',
+  textFaint: '#A9A69C',
+  border: '#E5E2DA',
   accent: '#FF5A1F',
-  accentSoft: '#FFE9DF',
+  accentSoft: '#FFF0E7',
   accentText: '#FFFFFF',
   danger: '#D93A32',
-  shadow: 'rgba(25, 23, 20, 0.10)',
+  shadow: 'rgba(22, 21, 19, 0.07)',
 };
 
 export const darkPalette: Palette = {
-  bg: '#0D0D0F',
-  surface: '#17171A',
-  surfaceAlt: '#202025',
-  text: '#F4F2ED',
-  textMuted: '#918B81',
-  textFaint: '#5C5852',
-  border: '#27272C',
+  bg: '#0B0B0C',
+  surface: '#151517',
+  surfaceAlt: '#1E1E21',
+  text: '#F3F2ED',
+  textMuted: '#8D8A82',
+  textFaint: '#56544E',
+  border: '#232326',
   accent: '#FF7A3D',
-  accentSoft: '#2B1A11',
+  accentSoft: '#2A1A11',
   accentText: '#1A0D06',
   danger: '#FF6B61',
-  shadow: 'rgba(0, 0, 0, 0.45)',
+  shadow: 'rgba(0, 0, 0, 0.5)',
 };
 
 export const radius = {
-  sm: 10,
-  md: 14,
-  lg: 20,
-  xl: 26,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 22,
   pill: 999,
 };
 
@@ -58,17 +60,23 @@ export const space = {
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 24,
-  xxl: 32,
+  xl: 20,
+  xxl: 28,
 };
 
 export const typeScale = {
-  hero: 34,
-  title: 26,
-  headline: 19,
+  hero: 27,
+  title: 22,
+  headline: 17,
   body: 15,
   caption: 12.5,
   micro: 11,
+};
+
+export const readerFontSizes: Record<ReaderFont, { body: number; line: number }> = {
+  small: { body: 15, line: 25 },
+  normal: { body: 16, line: 28 },
+  large: { body: 18, line: 32 },
 };
 
 export const FEED_COLORS = [

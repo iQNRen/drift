@@ -145,31 +145,37 @@ export function AddFeedModal({
               ))}
             </ScrollView>
 
-            <Pressable
-              onPress={submit}
-              disabled={busy || url.trim().length === 0}
-              style={({ pressed }) => [
-                styles.submit,
-                {
-                  backgroundColor: palette.accent,
-                  opacity: busy || url.trim().length === 0 ? 0.45 : pressed ? 0.8 : 1,
-                },
-              ]}
-            >
-              {busy ? (
-                <ActivityIndicator color={palette.accentText} />
-              ) : (
-                <Text style={{ color: palette.accentText, fontSize: 15, fontWeight: '750' }}>
-                  订阅
+            {/* 操作区右对齐横排，不用通栏按钮 */}
+            <View style={styles.footer}>
+              <Pressable
+                onPress={close}
+                hitSlop={8}
+                style={({ pressed }) => [styles.ghostButton, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Text style={{ color: palette.textMuted, fontSize: 14, fontWeight: '600' }}>
+                  取消
                 </Text>
-              )}
-            </Pressable>
-
-            <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
-              <Text style={{ color: palette.textMuted, fontSize: 13, fontWeight: '600' }}>
-                取消
-              </Text>
-            </Pressable>
+              </Pressable>
+              <Pressable
+                onPress={submit}
+                disabled={busy || url.trim().length === 0}
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  {
+                    backgroundColor: palette.accent,
+                    opacity: busy || url.trim().length === 0 ? 0.45 : pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                {busy ? (
+                  <ActivityIndicator color={palette.accentText} />
+                ) : (
+                  <Text style={{ color: palette.accentText, fontSize: 14.5, fontWeight: '700' }}>
+                    订阅
+                  </Text>
+                )}
+              </Pressable>
+            </View>
           </Pressable>
         </Pressable>
       </KeyboardAvoidingView>
@@ -185,8 +191,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.42)',
   },
   sheet: {
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingHorizontal: space.xl,
     paddingTop: space.md,
     gap: space.md,
@@ -236,15 +242,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  submit: {
-    height: 50,
-    borderRadius: radius.md,
+  footer: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
+    gap: space.md,
     marginTop: space.xs,
   },
-  cancel: {
+  ghostButton: {
+    height: 42,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+  },
+  primaryButton: {
+    height: 42,
+    borderRadius: radius.pill,
+    paddingHorizontal: 22,
     alignItems: 'center',
-    paddingVertical: 6,
+    justifyContent: 'center',
   },
 });
