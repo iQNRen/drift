@@ -3,6 +3,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArticleCard } from '../components/ArticleCard';
 import { EmptyState } from '../components/EmptyState';
+import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRefresh';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SwipeableRow } from '../components/SwipeableRow';
 import { useStore } from '../store';
@@ -25,6 +26,7 @@ export function SavedScreen({
     refreshAll,
   } = useStore();
   const insets = useSafeAreaInsets();
+  const webPull = usePullToRefresh(refreshAll, refreshing);
 
   const saved = useMemo(
     () => articles.filter((a) => a.starred).sort((a, b) => b.publishedAt - a.publishedAt),
@@ -36,6 +38,7 @@ export function SavedScreen({
     <FlatList
       data={saved}
       keyExtractor={(item) => item.id}
+      {...webPull.scrollProps}
       contentContainerStyle={{
         paddingTop: insets.top + space.xs,
         paddingBottom: 86 + insets.bottom,
@@ -51,6 +54,7 @@ export function SavedScreen({
       }
       ListHeaderComponent={
         <View>
+          <PullToRefreshIndicator pull={webPull.pull} refreshing={refreshing} />
           <ScreenHeader
             eyebrow="STARRED"
             title="收藏"

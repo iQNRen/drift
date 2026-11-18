@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetState } from '../components/ActionSheet';
 import { EmptyState } from '../components/EmptyState';
 import { FeedAvatar } from '../components/FeedAvatar';
+import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRefresh';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { relativeTime } from '../lib/format';
 import { useStore } from '../store';
@@ -35,6 +36,7 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
     showToast,
   } = useStore();
   const insets = useSafeAreaInsets();
+  const webPull = usePullToRefresh(refreshAll, refreshing);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
@@ -284,6 +286,7 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
         paddingTop: insets.top + space.xs,
         paddingBottom: 86 + insets.bottom,
       }}
+      {...webPull.scrollProps}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -294,6 +297,7 @@ export function FeedsScreen({ onAddFeed }: { onAddFeed: () => void }) {
         />
       }
     >
+      <PullToRefreshIndicator pull={webPull.pull} refreshing={refreshing} />
       <ScreenHeader
         eyebrow="LIBRARY"
         title="订阅源"

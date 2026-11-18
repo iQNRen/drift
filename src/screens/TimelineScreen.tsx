@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArticleCard } from '../components/ArticleCard';
 import { EmptyState } from '../components/EmptyState';
+import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRefresh';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SwipeableRow } from '../components/SwipeableRow';
 import { clockTime, greeting } from '../lib/format';
@@ -56,6 +57,7 @@ export function TimelineScreen({
   const listRef = useRef<SectionList<Article>>(null);
   const [showTop, setShowTop] = useState(false);
   const showTopRef = useRef(false);
+  const webPull = usePullToRefresh(refreshAll, refreshing);
 
   const unreadCount = useMemo(() => articles.filter((a) => !a.read).length, [articles]);
   const starredCount = useMemo(() => articles.filter((a) => a.starred).length, [articles]);
@@ -208,7 +210,11 @@ export function TimelineScreen({
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
-        onScroll={handleScroll}
+        {...webPull.scrollProps}
+        onScroll={(e) => {
+          handleScroll(e);
+          webPull.scrollProps.onScroll(e);
+        }}
         scrollEventThrottle={32}
         contentContainerStyle={{
           paddingBottom: 86 + insets.bottom,
@@ -225,6 +231,7 @@ export function TimelineScreen({
         }
         ListHeaderComponent={
           <View>
+            <PullToRefreshIndicator pull={webPull.pull} refreshing={refreshing} />
             <ScreenHeader
               eyebrow="DRIFT · RSS"
               title={greeting()}
