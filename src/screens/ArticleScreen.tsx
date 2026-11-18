@@ -24,10 +24,6 @@ import { useStore } from '../store';
 import { radius, readerFontSizes, space } from '../theme';
 import type { Feed } from '../types';
 
-type ArticleBlock =
-  | { kind: 'text'; text: string }
-  | { kind: 'img'; url: string };
-
 const IMG_MARKER = /^\[img:([^\]]+)\]$/;
 
 export function ArticleScreen({
@@ -75,12 +71,19 @@ export function ArticleScreen({
     return extractKeyPoints(body, 3);
   }, [article]);
 
-  const blocks = useMemo<ArticleBlock[]>(() => {
-    const source = (translation ? translation.paragraphs : paragraphs).filter(Boolean);
-    return source.map((p) => {
-      const marker = IMG_MARKER.exec(p.trim());
-      return marker ? { kind: 'img', url: marker[1] } : { kind: 'text', text: p };
-    });
+  // 中英对照：原文为主，译文按下标跟在对应段落后面（图片标记不显示译文）
+  const blocks = useMemo(() => {
+    return paragraphs
+      .filter(Boolean)
+      .map((p, index) => {
+        const marker = IMG_MARKER.exec(p.trim());
+        if (marker) return { kind: 'img' as const, url: marker[1] };
+        return {
+          kind: 'text' as const,
+          text: p,
+          translated: translation ? translation.paragraphs[index] : undefined,
+        };
+      });
   }, [paragraphs, translation]);
 
   if (!article) return null;
@@ -298,8 +301,18 @@ export function ArticleScreen({
             { color: palette.text, fontSize: titleSize, lineHeight: titleLine },
           ]}
         >
-          {translation ? translation.title : article.title}
+          {article.title}
         </Text>
+        {translation ? (
+          <Text
+            style={[
+              styles.titleTranslated,
+              { color: palette.textMuted, fontSize: titleSize - 7, lineHeight: titleLine - 9 },
+            ]}
+          >
+            {translation.title}
+          </Text>
+        ) : null}
 
         <View style={styles.byline}>
           {article.author ? (
@@ -321,7 +334,7 @@ export function ArticleScreen({
 
         {translation ? (
           <Text style={[styles.translatedNote, { color: palette.textFaint }]}>
-            机器翻译，可能有误差 · 点右上角语言图标返回原文
+            中英对照 · 机器翻译可能有误差 · 点右上角语言图标返回原文
           </Text>
         ) : null}
 
@@ -333,7 +346,7 @@ export function ArticleScreen({
           />
         ) : null}
 
-        {keyPoints.length >= 2 && !translation ? (
+        {keyPoints.length >= 2 ? (
           <View
             style={[
               styles.keyCard,
@@ -378,6 +391,20 @@ export function ArticleScreen({
                   >
                     {block.text}
                   </Text>
+                  {block.translated ? (
+                    <Text
+                      style={[
+                        styles.paragraphTranslated,
+                        {
+                          color: palette.textMuted,
+                          fontSize: font.body - 2,
+                          lineHeight: font.line - 4,
+                        },
+                      ]}
+                    >
+                      {block.translated}
+                    </Text>
+                  ) : null}
                 </Pressable>
               )
             )
@@ -493,6 +520,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.7,
   },
+  titleTranslated: {
+    marginTop: 6,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
   byline: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -546,6 +578,10 @@ const styles = StyleSheet.create({
     gap: space.lg,
   },
   paragraph: {
+    letterSpacing: 0.1,
+  },
+  paragraphTranslated: {
+    marginTop: space.xs,
     letterSpacing: 0.1,
   },
   inlineImage: {
