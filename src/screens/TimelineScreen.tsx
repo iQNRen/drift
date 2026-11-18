@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -42,6 +44,7 @@ export function TimelineScreen({
     refreshing,
     lastRefreshAt,
     refreshAll,
+    markAllRead,
     toggleStar,
     toggleRead,
   } = useStore();
@@ -143,6 +146,19 @@ export function TimelineScreen({
     setQuery('');
   };
 
+  // 全部标为已读不可恢复，确认一次再执行；web 端用 window.confirm（RN Alert 在 web 上不可靠）
+  const confirmMarkAllRead = () => {
+    if (unreadCount === 0) return;
+    if (Platform.OS === 'web') {
+      if (window.confirm(`将 ${unreadCount} 篇未读全部标为已读？`)) markAllRead();
+      return;
+    }
+    Alert.alert('全部标为已读', `将 ${unreadCount} 篇未读文章标为已读，操作无法撤销。`, [
+      { text: '取消', style: 'cancel' },
+      { text: '标为已读', onPress: () => markAllRead() },
+    ]);
+  };
+
   const emptyState = query.trim()
     ? {
         glyph: '◌',
@@ -226,6 +242,13 @@ export function TimelineScreen({
                     badge={unreadCount}
                     onPress={() => setFilter(filter === 'unread' ? 'all' : 'unread')}
                   />
+                  {unreadCount > 0 ? (
+                    <IconButton
+                      icon="checkmark-done-outline"
+                      label="全部标为已读"
+                      onPress={confirmMarkAllRead}
+                    />
+                  ) : null}
                   <IconButton
                     icon="star-outline"
                     activeIcon="star"
@@ -435,6 +458,7 @@ function IconButton({
   accent,
   loading,
   badge,
+  label,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon?: keyof typeof Ionicons.glyphMap;
@@ -443,12 +467,15 @@ function IconButton({
   accent?: boolean;
   loading?: boolean;
   badge?: number;
+  label?: string;
 }) {
   const { palette } = useStore();
   const isActive = active || accent;
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.iconButton,
         {

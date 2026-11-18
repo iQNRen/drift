@@ -44,18 +44,14 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
     readerFont,
     setReaderFont,
     feeds,
-    articles,
     refreshAll,
     refreshing,
-    markAllRead,
     resetLocal,
     showToast,
   } = useStore();
   const insets = useSafeAreaInsets();
   const [opmlVisible, setOpmlVisible] = useState(false);
   const [webdavVisible, setWebdavVisible] = useState(false);
-
-  const unread = articles.filter((a) => !a.read).length;
 
   const exportOpml = async () => {
     if (feeds.length === 0) return;
@@ -174,14 +170,6 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
           detail={refreshing ? '正在抓取…' : `${feeds.length} 个订阅源`}
           onPress={refreshAll}
           disabled={refreshing}
-        />
-        <Divider palette={palette} />
-        <Row
-          palette={palette}
-          title="全部标为已读"
-          detail={unread > 0 ? `还有 ${unread} 篇未读` : '没有未读文章'}
-          onPress={markAllRead}
-          disabled={unread === 0}
         />
         <Divider palette={palette} />
         <Row palette={palette} title="添加订阅源" detail="RSS / Atom" onPress={onAddFeed} />
