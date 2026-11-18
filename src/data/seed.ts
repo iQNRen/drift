@@ -1,7 +1,15 @@
-import type { Article, Feed } from '../types';
+import type { Article, Category, Feed } from '../types';
 
 const HOUR = 3600 * 1000;
 const now = Date.now();
+
+/** 默认分类（参考 Folo 的内容分区：文章 / 视频 / 音频 / 社交），首次启动或老数据迁移时播种 */
+export const DEFAULT_CATEGORIES: Category[] = [
+  { id: 'cat-article', name: '文章' },
+  { id: 'cat-video', name: '视频' },
+  { id: 'cat-audio', name: '音频' },
+  { id: 'cat-social', name: '社交' },
+];
 
 export const seedFeeds: Feed[] = [
   {
@@ -14,6 +22,7 @@ export const seedFeeds: Feed[] = [
     addedAt: now - HOUR * 240,
     lastFetchedAt: now - HOUR * 2,
     error: null,
+    categoryId: 'cat-article',
   },
   {
     id: 'seed-ruanyf',
@@ -25,6 +34,7 @@ export const seedFeeds: Feed[] = [
     addedAt: now - HOUR * 200,
     lastFetchedAt: now - HOUR * 5,
     error: null,
+    categoryId: 'cat-article',
   },
   {
     id: 'seed-hn',
@@ -36,6 +46,7 @@ export const seedFeeds: Feed[] = [
     addedAt: now - HOUR * 160,
     lastFetchedAt: now - HOUR * 1,
     error: null,
+    categoryId: 'cat-article',
   },
   {
     id: 'seed-verge',
@@ -47,6 +58,7 @@ export const seedFeeds: Feed[] = [
     addedAt: now - HOUR * 120,
     lastFetchedAt: now - HOUR * 8,
     error: null,
+    categoryId: 'cat-article',
   },
 ];
 

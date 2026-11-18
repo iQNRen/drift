@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { useColorScheme } from 'react-native';
-import { seedArticles, seedFeeds } from './data/seed';
+import { DEFAULT_CATEGORIES, seedArticles, seedFeeds } from './data/seed';
 import { fetchFeed, hostOf, normalizeFeedUrl } from './lib/rss';
 import { parseOpml } from './lib/opml';
 import { loadState, saveState } from './lib/storage';
@@ -62,7 +62,8 @@ function initialState(): AppState {
     readerFont: 'normal',
     seededAt: Date.now(),
     lastRefreshAt: null,
-    categories: [],
+    categories: [...DEFAULT_CATEGORIES],
+    categoriesSeeded: true,
   };
 }
 
@@ -74,7 +75,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef(state);
-  stateRef.current = state;
+  useEffect(() => {
+    stateRef.current = state;
+  });
   const refreshingRef = useRef(false);
 
   useEffect(() => {
@@ -94,11 +97,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     loadState().then((stored) => {
       if (!alive) return;
       if (stored) {
+        // 老数据一次性播种默认分类（参考 Folo：文章/视频/音频/社交），
+        // 未分类的源归入「文章」；之后用户的调整不会被再次覆盖
+        const needsSeed = !stored.categoriesSeeded && !(stored.categories?.length ?? 0);
         setState({
           ...stored,
           readerFont: stored.readerFont ?? 'normal',
           deletedFeedUrls: stored.deletedFeedUrls ?? [],
-          categories: stored.categories ?? [],
+          categories: needsSeed ? [...DEFAULT_CATEGORIES] : (stored.categories ?? []),
+          // 标记为已评估：之后用户删光分类也不会再次播种
+          categoriesSeeded: true,
+          ...(needsSeed
+            ? {
+                feeds: (stored.feeds ?? []).map((f) =>
+                  f.categoryId ? f : { ...f, categoryId: DEFAULT_CATEGORIES[0].id },
+                ),
+              }
+            : {}),
         });
       } else {
         saveState(stateRef.current);

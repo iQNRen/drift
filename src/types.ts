@@ -41,6 +41,8 @@ export type AppState = {
   seededAt: number;
   lastRefreshAt: number | null;
   categories?: Category[];
+  /** 是否已播种过默认分类（文章/视频/音频/社交），只播种一次，避免覆盖用户自己的整理 */
+  categoriesSeeded?: boolean;
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';
