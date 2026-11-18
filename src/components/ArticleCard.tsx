@@ -46,19 +46,6 @@ export function ArticleCard({
           {!article.read ? (
             <View style={[styles.unread, { backgroundColor: palette.accent }]} />
           ) : null}
-          {onToggleStar ? (
-            <Pressable
-              hitSlop={10}
-              onPress={onToggleStar}
-              style={({ pressed }) => [styles.starBtn, { opacity: pressed ? 0.5 : 1 }]}
-            >
-              <Ionicons
-                name={article.starred ? 'star' : 'star-outline'}
-                size={15}
-                color={article.starred ? palette.accent : palette.textFaint}
-              />
-            </Pressable>
-          ) : null}
         </View>
 
         <Text
@@ -72,6 +59,23 @@ export function ArticleCard({
           <Text numberOfLines={2} style={[styles.summary, { color: palette.textMuted }]}>
             {article.summary}
           </Text>
+        ) : null}
+
+        {/* 星标固定在内容区右上角（放在 body 内，避免压住右侧封面图） */}
+        {onToggleStar ? (
+          <Pressable
+            hitSlop={10}
+            onPress={onToggleStar}
+            accessibilityRole="button"
+            accessibilityLabel={article.starred ? '取消收藏' : '收藏'}
+            style={({ pressed }) => [styles.starBtn, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <Ionicons
+              name={article.starred ? 'star' : 'star-outline'}
+              size={15}
+              color={article.starred ? palette.accent : palette.textFaint}
+            />
+          </Pressable>
         ) : null}
       </View>
 
@@ -101,6 +105,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    paddingRight: 16,
   },
   source: {
     fontSize: 10.5,
@@ -120,6 +125,9 @@ const styles = StyleSheet.create({
     marginLeft: 1,
   },
   starBtn: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
     padding: 2,
   },
   title: {
