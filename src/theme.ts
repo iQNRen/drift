@@ -1,3 +1,4 @@
+import type { ViewStyle } from 'react-native';
 import type { ReaderFont } from './types';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -89,3 +90,6 @@ export const FEED_COLORS = [
   '#D97706',
   '#4B5563',
 ];
+
+/** web 端 TextInput 聚焦时浏览器会叠一圈自适应描边，叠在容器边框上非常难看，统一去掉 */
+export const noFocusRing = { outline: 'none' } as unknown as ViewStyle;

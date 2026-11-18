@@ -14,7 +14,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
-import { radius, space, typeScale } from '../theme';
+import { noFocusRing, radius, space, typeScale } from '../theme';
 
 export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { palette, importOpml, showToast } = useStore();
@@ -154,6 +154,7 @@ export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () 
               autoCorrect={false}
               style={[
                 styles.textArea,
+                noFocusRing,
                 {
                   color: palette.text,
                   backgroundColor: palette.surfaceAlt,

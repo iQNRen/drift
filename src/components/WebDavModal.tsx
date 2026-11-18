@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
-import { radius, space, typeScale } from '../theme';
+import { noFocusRing, radius, space, typeScale } from '../theme';
 import {
   DEFAULT_WEBDAV,
   downloadBackup,
@@ -358,6 +358,7 @@ function Field({
         keyboardType={keyboardType}
         style={[
           styles.input,
+          noFocusRing,
           {
             color: palette.text,
             backgroundColor: palette.surfaceAlt,

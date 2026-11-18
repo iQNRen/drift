@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
-import { radius, space, typeScale } from '../theme';
+import { noFocusRing, radius, space, typeScale } from '../theme';
 
 const SUGGESTIONS = [
   { label: '少数派', url: 'https://sspai.com/feed' },
@@ -108,7 +108,7 @@ export function AddFeedModal({
                 returnKeyType="go"
                 onSubmitEditing={submit}
                 editable={!busy}
-                style={[styles.input, { color: palette.text }]}
+                style={[styles.input, noFocusRing, { color: palette.text }]}
               />
             </View>
 

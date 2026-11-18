@@ -23,7 +23,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { SwipeableRow } from '../components/SwipeableRow';
 import { clockTime, greeting } from '../lib/format';
 import { useStore } from '../store';
-import { radius, space } from '../theme';
+import { noFocusRing, radius, space } from '../theme';
 import type { Article, TimelineFilter } from '../types';
 
 const UNCATEGORIZED = '__uncategorized__';
@@ -275,20 +275,15 @@ export function TimelineScreen({
             />
 
             {searchOpen ? (
-              <View
-                style={[
-                  styles.searchRow,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}
-              >
-                <Ionicons name="search-outline" size={15} color={palette.textFaint} />
+              <View style={[styles.searchRow, { backgroundColor: palette.surfaceAlt }]}>
+                <Ionicons name="search" size={14} color={palette.textFaint} />
                 <TextInput
                   autoFocus
                   value={query}
                   onChangeText={setQuery}
                   placeholder="搜索标题、摘要、作者或来源"
                   placeholderTextColor={palette.textFaint}
-                  style={[styles.searchInput, { color: palette.text }]}
+                  style={[styles.searchInput, noFocusRing, { color: palette.text }]}
                   returnKeyType="search"
                   autoCorrect={false}
                 />
@@ -297,7 +292,11 @@ export function TimelineScreen({
                     <Ionicons name="close-circle" size={15} color={palette.textFaint} />
                   </Pressable>
                 ) : null}
-                <Pressable hitSlop={8} onPress={closeSearch}>
+                <Pressable
+                  hitSlop={8}
+                  onPress={closeSearch}
+                  style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }]}
+                >
                   <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '600' }}>
                     取消
                   </Text>
@@ -630,16 +629,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     marginHorizontal: space.xl,
-    marginTop: space.lg,
+    marginTop: space.sm,
     paddingHorizontal: space.md,
-    height: 42,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    height: 38,
+    borderRadius: radius.pill,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
-    height: '100%',
+    fontSize: 13.5,
+    paddingVertical: 0,
   },
   sourceTabs: {
     flexDirection: 'row',
