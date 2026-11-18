@@ -23,7 +23,7 @@ import { SwipeableRow } from '../components/SwipeableRow';
 import { clockTime, greeting } from '../lib/format';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
-import type { Article, Feed, TimelineFilter } from '../types';
+import type { Article, TimelineFilter } from '../types';
 
 const UNCATEGORIZED = '__uncategorized__';
 
@@ -50,7 +50,6 @@ export function TimelineScreen({
   } = useStore();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<TimelineFilter>('all');
-  const [sourceFilter, setSourceFilter] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -99,7 +98,6 @@ export function TimelineScreen({
       );
       list = list.filter((a) => catIds.has(a.feedId));
     }
-    if (sourceFilter) list = list.filter((a) => a.feedId === sourceFilter);
     const q = query.trim().toLowerCase();
     if (!q) return list;
     return list.filter((a) => {
@@ -111,7 +109,7 @@ export function TimelineScreen({
         feedTitle.toLowerCase().includes(q)
       );
     });
-  }, [articles, filter, categoryFilter, sourceFilter, query, feedById, feeds]);
+  }, [articles, filter, categoryFilter, query, feedById, feeds]);
 
   const sections = useMemo(() => {
     const groups: { title: string; data: Article[] }[] = [];
@@ -129,17 +127,15 @@ export function TimelineScreen({
 
   const subtitle = query.trim()
     ? `找到 ${visible.length} 篇匹配的文章`
-    : sourceFilter
-      ? `${visible.length} 篇 · ${feedById.get(sourceFilter)?.title ?? '订阅源'}`
-      : categoryFilter
-        ? `${visible.length} 篇 · ${
-            categoryFilter === UNCATEGORIZED
-              ? '未分类'
-              : (categories.find((c) => c.id === categoryFilter)?.name ?? '分类')
-          }`
-        : unreadCount > 0
-          ? `${unreadCount} 篇未读 · ${feeds.length} 个订阅源`
-          : `都读完了 · ${feeds.length} 个订阅源`;
+    : categoryFilter
+      ? `${visible.length} 篇 · ${
+          categoryFilter === UNCATEGORIZED
+            ? '未分类'
+            : (categories.find((c) => c.id === categoryFilter)?.name ?? '分类')
+        }`
+      : unreadCount > 0
+        ? `${unreadCount} 篇未读 · ${feeds.length} 个订阅源`
+        : `都读完了 · ${feeds.length} 个订阅源`;
 
   const closeSearch = () => {
     setSearchOpen(false);
@@ -312,11 +308,8 @@ export function TimelineScreen({
                 <SourceTab
                   label="全部"
                   color={palette.accent}
-                  active={!sourceFilter && !categoryFilter}
-                  onPress={() => {
-                    setSourceFilter(null);
-                    setCategoryFilter(null);
-                  }}
+                  active={!categoryFilter}
+                  onPress={() => setCategoryFilter(null)}
                 />
                 {categories.map((cat) => (
                   <CategoryTab
@@ -324,10 +317,7 @@ export function TimelineScreen({
                     label={cat.name}
                     unread={categoryUnread.get(cat.id) ?? 0}
                     active={categoryFilter === cat.id}
-                    onPress={() => {
-                      setCategoryFilter(categoryFilter === cat.id ? null : cat.id);
-                      setSourceFilter(null);
-                    }}
+                    onPress={() => setCategoryFilter(categoryFilter === cat.id ? null : cat.id)}
                   />
                 ))}
                 {hasUncategorized ? (
@@ -335,29 +325,11 @@ export function TimelineScreen({
                     label="未分类"
                     unread={uncategorizedUnread}
                     active={categoryFilter === UNCATEGORIZED}
-                    onPress={() => {
-                      setCategoryFilter(
-                        categoryFilter === UNCATEGORIZED ? null : UNCATEGORIZED,
-                      );
-                      setSourceFilter(null);
-                    }}
+                    onPress={() =>
+                      setCategoryFilter(categoryFilter === UNCATEGORIZED ? null : UNCATEGORIZED)
+                    }
                   />
                 ) : null}
-                {/* 未分类的订阅源统一收进「未分类」标签，不再单独占用一个 chip */}
-                {feeds
-                  .filter((feed) => feed.categoryId)
-                  .map((feed) => (
-                    <SourceTab
-                      key={feed.id}
-                      label={feed.title}
-                      feed={feed}
-                      active={sourceFilter === feed.id}
-                      onPress={() => {
-                        setSourceFilter(sourceFilter === feed.id ? null : feed.id);
-                        setCategoryFilter(null);
-                      }}
-                    />
-                  ))}
               </ScrollView>
             ) : null}
 
@@ -421,9 +393,7 @@ export function TimelineScreen({
             title={emptyState.title}
             description={emptyState.description}
             actionLabel={
-              !query.trim() && !sourceFilter && !categoryFilter && filter === 'all'
-                ? '添加订阅源'
-                : undefined
+              !query.trim() && !categoryFilter && filter === 'all' ? '添加订阅源' : undefined
             }
             onAction={onAddFeed}
           />
@@ -512,19 +482,17 @@ function IconButton({
 
 function SourceTab({
   label,
-  feed,
   color,
   active,
   onPress,
 }: {
   label: string;
-  feed?: Feed;
   color?: string;
   active: boolean;
   onPress: () => void;
 }) {
   const { palette } = useStore();
-  const dotColor = color ?? feed?.color ?? palette.textMuted;
+  const dotColor = color ?? palette.textMuted;
   return (
     <Pressable
       onPress={onPress}
