@@ -12,12 +12,12 @@
 
 Drift 是一款基于 **Expo / React Native** 的跨平台 RSS 阅读器：把「信息源选择权」交还给你，再用 AI 帮你从噪音里筛出真正关心的内容。支持 iOS / Android / Web，内置多厂商 AI 聚合、翻译、朗读、服务器驱动 UI 与一键自动化发布。
 
-[![GitHub Stars](https://img.shields.io/github/stars/iQNRen/rss-reader?style=flat-square&color=ff7847)](https://github.com/iQNRen/rss-reader)
-[![GitHub Forks](https://img.shields.io/github/forks/iQNRen/rss-reader?style=flat-square&color=ff7847)](https://github.com/iQNRen/rss-reader)
+[![GitHub Stars](https://img.shields.io/github/stars/iQNRen/drift?style=flat-square&color=ff7847)](https://github.com/iQNRen/drift)
+[![GitHub Forks](https://img.shields.io/github/forks/iQNRen/drift?style=flat-square&color=ff7847)](https://github.com/iQNRen/drift)
 [![License](https://img.shields.io/badge/license-MIT-ff7847?style=flat-square)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/iQNRen/rss-reader?style=flat-square&color=ff7847)](https://github.com/iQNRen/rss-reader/releases)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-ff7847?style=flat-square)](https://github.com/iQNRen/rss-reader/pulls)
-[![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20Web-ff7847?style=flat-square)](https://github.com/iQNRen/rss-reader)
+[![Release](https://img.shields.io/github/v/release/iQNRen/drift?style=flat-square&color=ff7847)](https://github.com/iQNRen/drift/releases)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-ff7847?style=flat-square)](https://github.com/iQNRen/drift/pulls)
+[![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20Web-ff7847?style=flat-square)](https://github.com/iQNRen/drift)
 
 </div>
 
@@ -104,7 +104,7 @@ npx eas build --platform android --profile production
 ## 📁 目录结构
 
 ```
-rss-reader/
+drift/
 ├── App.tsx                 # 入口，启动监控 / OTA 检查 / 远程配置
 ├── app.json                # Expo 配置（projectId / owner / runtimeVersion）
 ├── eas.json                # EAS 构建配置（production apk）
@@ -126,7 +126,7 @@ rss-reader/
 ## 📈 Star History
 
 <p align="center">
-  <a href="https://star-history.com/#iQNRen/rss-reader&Date">
-    <img src="https://api.star-history.com/svg?repos=iQNRen/rss-reader&type=Date" alt="Star History" width="640" />
+  <a href="https://star-history.com/#iQNRen/drift&Date">
+    <img src="https://api.star-history.com/svg?repos=iQNRen/drift&type=Date" alt="Star History" width="640" />
   </a>
 </p>
