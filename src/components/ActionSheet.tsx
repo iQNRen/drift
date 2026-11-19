@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../lib/i18n';
 import { useStore } from '../store';
 import { radius, space, typeScale } from '../theme';
 
@@ -47,6 +48,7 @@ export function ActionSheet({
   onClose: () => void;
 }) {
   const { palette } = useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
 
@@ -118,8 +120,12 @@ export function ActionSheet({
                     ) : null}
                     <Pressable
                       onPress={() => {
-                        option.onPress();
+                        // 先关闭当前 sheet，再执行选项动作。
+                        // 关键：若 onPress 内部再 setSheet（如「新建分类」→ prompt），
+                        // 顺序必须是 close 在前，否则同一次事件里 React 批处理会把
+                        // setSheet(prompt) 与 setSheet(null) 合并，后者覆盖前者导致新弹层不弹出。
                         close();
+                        option.onPress();
                       }}
                       style={({ pressed }) => [styles.option, { opacity: pressed ? 0.7 : 1 }]}
                     >
@@ -168,7 +174,7 @@ export function ActionSheet({
                 </Pressable>
                 <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
                   <Text style={{ color: palette.textMuted, fontSize: 13, fontWeight: '600' }}>
-                    取消
+                    {t('common.cancel')}
                   </Text>
                 </Pressable>
               </>

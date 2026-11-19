@@ -3,6 +3,8 @@ import {
   ActivityIndicator,
   Image,
   Linking,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -11,12 +13,15 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type PressableInstance,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetState } from '../components/ActionSheet';
 import { FeedAvatar } from '../components/FeedAvatar';
+import { aiAsk, aiSummarize } from '../lib/ai';
 import { fullDate, readingMinutes } from '../lib/format';
+import { useI18n } from '../lib/i18n';
 import { extractKeyPoints } from '../lib/summarize';
 import { isMostlyChinese, translateParagraphs, translateToChinese } from '../lib/translate';
 import { startSpeaking, stopSpeaking } from '../lib/tts';
@@ -33,7 +38,9 @@ export function ArticleScreen({
   articleId: string;
   onClose: () => void;
 }) {
-  const { articles, feeds, palette, readerFont, toggleStar, addNote, showToast } = useStore();
+  const { articles, feeds, palette, readerFont, toggleStar, addNote, aiSummary, showToast } =
+    useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [imgFailed, setImgFailed] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -45,6 +52,20 @@ export function ArticleScreen({
   const [translating, setTranslating] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [noteSheet, setNoteSheet] = useState<SheetState | null>(null);
+  // AI 总结：开启后要点由 AI 生成，失败回退本地
+  const [aiPoints, setAiPoints] = useState<string[] | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiFailed, setAiFailed] = useState(false);
+  const aiCacheRef = useRef(new Map<string, string[]>());
+  // 询问 AI
+  const [askSheet, setAskSheet] = useState<SheetState | null>(null);
+  const [askResult, setAskResult] = useState<{ question: string; answer: string } | null>(null);
+  const [asking, setAsking] = useState(false);
+  // web 端选中文字 → 记笔记
+  const [selectedText, setSelectedText] = useState<string | null>(null);
+  // 记笔记浮动按钮的 DOM 引用：点击按钮本身松手时会清空浏览器选区，
+  // 需在 mouseup 监听里跳过按钮上的事件，避免把 selectedText 置空导致保存读不到文字
+  const selectionBarRef = useRef<PressableInstance | null>(null);
 
   // 卸载时停止朗读（换文章由 App 的 key=articleId 重挂载复位）
   useEffect(() => () => stopSpeaking(), []);
@@ -70,6 +91,59 @@ export function ArticleScreen({
     if (body.replace(/\s/g, '').length < 120) return [];
     return extractKeyPoints(body, 3);
   }, [article]);
+
+  // AI 总结：开启时异步请求，按文章缓存；失败标记后回退本地要点
+  useEffect(() => {
+    if (!aiSummary || !article) {
+      setAiPoints(null);
+      setAiFailed(false);
+      setAiLoading(false);
+      return;
+    }
+    const cached = aiCacheRef.current.get(article.id);
+    if (cached) {
+      setAiPoints(cached);
+      setAiFailed(false);
+      setAiLoading(false);
+      return;
+    }
+    let alive = true;
+    setAiLoading(true);
+    setAiFailed(false);
+    aiSummarize(article.title, article.content || article.summary)
+      .then((points) => {
+        if (!alive) return;
+        aiCacheRef.current.set(article.id, points);
+        setAiPoints(points);
+      })
+      .catch(() => {
+        if (alive) setAiFailed(true);
+      })
+      .finally(() => {
+        if (alive) setAiLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [aiSummary, article?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // web 端监听鼠标抬起，捕获用户选中的文字用于记笔记
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onMouseUp = (event: MouseEvent) => {
+      // 点击「记下这段话」按钮时，按钮自身的 mousedown 会清空浏览器选区，
+      // 若此时把 selectedText 置空，按钮会卸载、保存逻辑读不到文字。
+      // 跳过按钮上的 mouseup，保留已捕获的文字。
+      const target = event.target as HTMLElement | null;
+      const bar = selectionBarRef.current as unknown as HTMLElement | null;
+      if (bar && target && bar.contains(target)) return;
+      const selection = window.getSelection?.();
+      const text = selection?.toString().trim() ?? '';
+      setSelectedText(text.length > 0 ? text : null);
+    };
+    window.addEventListener('mouseup', onMouseUp);
+    return () => window.removeEventListener('mouseup', onMouseUp);
+  }, []);
 
   // 中英对照：原文为主，译文按下标跟在对应段落后面（图片标记不显示译文）
   const blocks = useMemo(() => {
@@ -100,14 +174,14 @@ export function ArticleScreen({
   };
 
   const openOriginal = () => {
-    Linking.openURL(article.link).catch(() => showToast('无法打开原文链接'));
+    Linking.openURL(article.link).catch(() => showToast(t('article.openFailed')));
   };
 
   const shareArticle = () => {
     Share.share({
       title: article.title,
       message: `${article.title}\n${article.link}`,
-    }).catch(() => showToast('分享失败'));
+    }).catch(() => showToast(t('article.shareFailed')));
   };
 
   const toggleTranslation = async () => {
@@ -117,7 +191,7 @@ export function ArticleScreen({
     }
     if (translating) return;
     if (isMostlyChinese(`${article.title}\n${article.content || article.summary}`)) {
-      showToast('这篇已经是中文，无需翻译');
+      showToast(t('article.alreadyChinese'));
       return;
     }
     setTranslating(true);
@@ -130,7 +204,7 @@ export function ArticleScreen({
       ]);
       setTranslation({ title, paragraphs: body });
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '翻译失败，稍后再试');
+      showToast(error instanceof Error ? error.message : t('article.translateFailed'));
     } finally {
       setTranslating(false);
     }
@@ -148,7 +222,7 @@ export function ArticleScreen({
         .filter((p) => !IMG_MARKER.test(p.trim()))
         .join('\n\n') || article.summary;
     if (!body.trim()) {
-      showToast('没有可朗读的内容');
+      showToast(t('article.nothingToRead'));
       return;
     }
     startSpeaking(body, () => setSpeaking(false));
@@ -158,16 +232,57 @@ export function ArticleScreen({
   const openNoteSheet = (sentence: string) => {
     setNoteSheet({
       type: 'prompt',
-      title: '记一笔',
+      title: t('article.notePromptTitle'),
       initial: sentence,
-      submitLabel: '保存',
+      submitLabel: t('common.save'),
       onSubmit: (value) => {
         if (!value.trim()) return;
-        addNote(value.trim(), article, feed?.title ?? '文章');
-        showToast('已保存到笔记');
+        addNote(value.trim(), article, feed?.title ?? t('article.articleFallback'));
+        showToast(t('article.noteSaved'));
       },
     });
   };
+
+  const openAskSheet = () => {
+    setAskSheet({
+      type: 'prompt',
+      title: t('article.aiAskTitle'),
+      placeholder: t('article.aiAskPlaceholder'),
+      submitLabel: t('article.aiAskSubmit'),
+      onSubmit: (question) => {
+        if (!question.trim()) return;
+        runAsk(question.trim());
+      },
+    });
+  };
+
+  const runAsk = async (question: string) => {
+    setAsking(true);
+    setAskResult({ question, answer: '' });
+    try {
+      const answer = await aiAsk(question, article.title, article.content || article.summary);
+      setAskResult({ question, answer });
+    } catch (error) {
+      setAskResult({ question, answer: '' });
+      showToast(error instanceof Error ? error.message : t('article.aiUnavailable'));
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  const saveSelection = () => {
+    if (!selectedText) return;
+    addNote(selectedText, article, feed?.title ?? t('article.articleFallback'));
+    showToast(t('article.noteSaved'));
+    setSelectedText(null);
+    if (Platform.OS === 'web') window.getSelection?.()?.removeAllRanges?.();
+  };
+
+  // AI 要点展示：开启且成功 → AI 生成；否则回退本地
+  const useAi = aiSummary && !aiFailed && aiPoints;
+  const displayPoints = useAi ? aiPoints : keyPoints;
+  const summaryBadge = useAi ? t('article.aiGenerated') : t('article.aiLocal');
+  const summaryVisible = displayPoints.length >= 2 || (aiSummary && aiLoading);
 
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]}>
@@ -191,7 +306,7 @@ export function ArticleScreen({
           <Pressable
             onPress={toggleSpeaking}
             accessibilityRole="button"
-            accessibilityLabel={speaking ? '停止朗读' : '朗读文章'}
+            accessibilityLabel={speaking ? t('article.stopListen') : t('article.listen')}
             hitSlop={10}
             style={({ pressed }) => [
               styles.roundButton,
@@ -211,7 +326,7 @@ export function ArticleScreen({
           <Pressable
             onPress={toggleTranslation}
             accessibilityRole="button"
-            accessibilityLabel={translation ? '显示原文' : '翻译为中文'}
+            accessibilityLabel={translation ? t('article.original') : t('article.translate')}
             hitSlop={10}
             style={({ pressed }) => [
               styles.roundButton,
@@ -291,7 +406,7 @@ export function ArticleScreen({
         <View style={styles.kickerRow}>
           <View style={[styles.kickerDot, { backgroundColor: feed?.color ?? palette.accent }]} />
           <Text style={[styles.kicker, { color: palette.textMuted }]}>
-            {(feed?.title ?? '阅读').toUpperCase()}
+            {(feed?.title ?? t('article.kickerFallback')).toUpperCase()}
           </Text>
         </View>
 
@@ -328,13 +443,13 @@ export function ArticleScreen({
           </Text>
           <Text style={{ color: palette.textFaint, fontSize: 11 }}>·</Text>
           <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
-            {readingMinutes(article.content || article.summary)} 分钟
+            {t('article.minutes', { n: readingMinutes(article.content || article.summary) })}
           </Text>
         </View>
 
         {translation ? (
           <Text style={[styles.translatedNote, { color: palette.textFaint }]}>
-            中英对照 · 机器翻译可能有误差 · 点右上角语言图标返回原文
+            {t('article.translatedNote')}
           </Text>
         ) : null}
 
@@ -346,7 +461,7 @@ export function ArticleScreen({
           />
         ) : null}
 
-        {keyPoints.length >= 2 ? (
+        {summaryVisible ? (
           <View
             style={[
               styles.keyCard,
@@ -354,15 +469,41 @@ export function ArticleScreen({
             ]}
           >
             <View style={styles.keyHeader}>
-              <Text style={[styles.keyTitle, { color: palette.accent }]}>要点</Text>
-              <Text style={[styles.keyBadge, { color: palette.textFaint }]}>本地生成</Text>
-            </View>
-            {keyPoints.map((point, index) => (
-              <View key={index} style={styles.keyRow}>
-                <Text style={[styles.keyIndex, { color: palette.accent }]}>{index + 1}</Text>
-                <Text style={[styles.keyText, { color: palette.text }]}>{point}</Text>
+              <Text style={[styles.keyTitle, { color: palette.accent }]}>
+                {t('article.keyPoints')}
+              </Text>
+              <View style={styles.keyHeaderRight}>
+                <Pressable
+                  onPress={openAskSheet}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.askButton,
+                    { borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <Ionicons name="sparkles-outline" size={11} color={palette.accent} />
+                  <Text style={[styles.askText, { color: palette.accent }]}>
+                    {t('article.aiAsk')}
+                  </Text>
+                </Pressable>
+                <Text style={[styles.keyBadge, { color: palette.textFaint }]}>{summaryBadge}</Text>
               </View>
-            ))}
+            </View>
+            {aiSummary && aiLoading && !useAi ? (
+              <View style={styles.keyLoading}>
+                <ActivityIndicator size="small" color={palette.accent} />
+                <Text style={{ color: palette.textMuted, fontSize: 12 }}>
+                  {t('article.aiGenerating')}
+                </Text>
+              </View>
+            ) : (
+              displayPoints.map((point, index) => (
+                <View key={index} style={styles.keyRow}>
+                  <Text style={[styles.keyIndex, { color: palette.accent }]}>{index + 1}</Text>
+                  <Text style={[styles.keyText, { color: palette.text }]}>{point}</Text>
+                </View>
+              ))
+            )}
           </View>
         ) : null}
 
@@ -415,7 +556,7 @@ export function ArticleScreen({
                 { color: palette.textMuted, fontSize: font.body, lineHeight: font.line },
               ]}
             >
-              这个源没有提供正文，点下方按钮阅读原文。
+              {t('article.noBody')}
             </Text>
           )}
         </View>
@@ -427,16 +568,96 @@ export function ArticleScreen({
             { backgroundColor: palette.text, opacity: pressed ? 0.8 : 1 },
           ]}
         >
-          <Text style={{ color: palette.bg, fontSize: 13, fontWeight: '700' }}>阅读原文</Text>
+          <Text style={{ color: palette.bg, fontSize: 13, fontWeight: '700' }}>
+            {t('article.readOriginal')}
+          </Text>
           <Ionicons name="arrow-up-outline" size={13} color={palette.bg} />
         </Pressable>
 
         <Text style={[styles.footnote, { color: palette.textFaint }]}>
-          由订阅源提供，保存在本机阅读缓存中 · 长按段落可记笔记
+          {t('article.footnote')}
         </Text>
       </ScrollView>
 
+      {/* web 选中文字 → 记笔记 */}
+      {selectedText ? (
+        <Pressable
+          ref={selectionBarRef}
+          onPress={saveSelection}
+          style={({ pressed }) => [
+            styles.selectionBar,
+            {
+              backgroundColor: palette.text,
+              bottom: insets.bottom + 24,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Ionicons name="bookmark" size={13} color={palette.bg} />
+          <Text style={{ color: palette.bg, fontSize: 12.5, fontWeight: '700' }}>
+            {t('article.noteThis')}
+          </Text>
+        </Pressable>
+      ) : null}
+
       <ActionSheet sheet={noteSheet} onClose={() => setNoteSheet(null)} />
+      <ActionSheet sheet={askSheet} onClose={() => setAskSheet(null)} />
+
+      {/* 询问 AI 结果 */}
+      <Modal visible={Boolean(askResult)} transparent animationType="slide">
+        <View style={[styles.askBackdrop, { backgroundColor: 'rgba(0,0,0,0.4)' }]}>
+          <View
+            style={[
+              styles.askPanel,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+                paddingBottom: insets.bottom + space.lg,
+              },
+            ]}
+          >
+            <View style={styles.askPanelHead}>
+              <View style={styles.askPanelTitleWrap}>
+                <Ionicons name="sparkles" size={14} color={palette.accent} />
+                <Text style={[styles.askPanelTitle, { color: palette.text }]}>
+                  {t('article.aiAnswer')}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setAskResult(null)}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.askClose,
+                  { borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Ionicons name="close" size={15} color={palette.textMuted} />
+              </Pressable>
+            </View>
+            <Text style={[styles.askQuestion, { color: palette.textMuted }]}>
+              {askResult?.question}
+            </Text>
+            <ScrollView
+              style={styles.askBody}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {asking ? (
+                <View style={styles.keyLoading}>
+                  <ActivityIndicator size="small" color={palette.accent} />
+                  <Text style={{ color: palette.textMuted, fontSize: 12 }}>
+                    {t('article.aiAskReply')}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={[styles.askAnswer, { color: palette.text }]}>
+                  {askResult?.answer || t('article.aiNoReply')}
+                </Text>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -448,11 +669,12 @@ function MetaSource({
   feed?: Feed;
   palette: ReturnType<typeof useStore>['palette'];
 }) {
+  const { t } = useI18n();
   return (
     <View style={styles.metaSource}>
       <FeedAvatar feed={feed} size={20} />
       <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 12, fontWeight: '600' }}>
-        {feed?.title ?? '文章'}
+        {feed?.title ?? t('article.articleFallback')}
       </Text>
     </View>
   );
@@ -549,6 +771,92 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  keyHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  askButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  askText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  keyLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  selectionBar: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 38,
+    paddingHorizontal: 16,
+    borderRadius: 19,
+    shadowColor: '#000000',
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  askBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  askPanel: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.xl,
+    paddingTop: space.lg,
+    maxHeight: '70%',
+  },
+  askPanelHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  askPanelTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  askPanelTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  askClose: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  askQuestion: {
+    marginTop: space.sm,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  askBody: {
+    marginTop: space.md,
+  },
+  askAnswer: {
+    fontSize: 14,
+    lineHeight: 22,
+    paddingBottom: space.sm,
   },
   keyTitle: {
     fontSize: 11,

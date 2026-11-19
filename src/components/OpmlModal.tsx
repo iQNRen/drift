@@ -13,11 +13,13 @@ import {
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../lib/i18n';
 import { useStore } from '../store';
 import { noFocusRing, radius, space, typeScale } from '../theme';
 
 export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { palette, importOpml, showToast } = useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [xml, setXml] = useState('');
   const [fileName, setFileName] = useState('');
@@ -55,9 +57,9 @@ export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () 
       setBusy(true);
       const content = await FileSystem.readAsStringAsync(asset.uri);
       setXml(content);
-      setFileName(asset.name ?? 'OPML 文件');
+      setFileName(asset.name ?? t('opml.selectFile'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : '读取文件失败');
+      setError(err instanceof Error ? err.message : t('opml.readFail'));
     } finally {
       setBusy(false);
     }
@@ -66,19 +68,19 @@ export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () 
   const submit = () => {
     const text = xml.trim();
     if (!text) {
-      setError('请选择一个 .opml 文件，或粘贴 OPML 内容');
+      setError(t('opml.needFile'));
       return;
     }
     const outcome = importOpml(text);
     if (outcome.added === 0 && outcome.skipped === 0) {
-      setError('没有识别到订阅源，请确认内容是 OPML 格式');
+      setError(t('opml.notRecognized'));
       return;
     }
     reset();
     showToast(
       outcome.added > 0
-        ? `已导入 ${outcome.added} 个订阅源，下拉时间线即可抓取文章`
-        : `这 ${outcome.skipped} 个订阅源都已经在列表里了`
+        ? t('opml.imported', { n: outcome.added })
+        : t('opml.allSkipped', { n: outcome.skipped })
     );
     onClose();
   };
@@ -101,10 +103,8 @@ export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () 
             onPress={() => undefined}
           >
             <View style={[styles.handle, { backgroundColor: palette.border }]} />
-            <Text style={[styles.title, { color: palette.text }]}>导入 OPML</Text>
-            <Text style={[styles.hint, { color: palette.textMuted }]}>
-              支持 Feedly、Inoreader、NetNewsWire 等阅读器导出的订阅列表，重复的源会自动跳过。
-            </Text>
+            <Text style={[styles.title, { color: palette.text }]}>{t('opml.title')}</Text>
+            <Text style={[styles.hint, { color: palette.textMuted }]}>{t('opml.hint')}</Text>
 
             {Platform.OS !== 'web' ? (
               <Pressable
@@ -124,22 +124,22 @@ export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () 
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '600' }}>
-                    {fileName || '选择 .opml 文件'}
+                    {fileName || t('opml.selectFile')}
                   </Text>
                   <Text style={{ color: palette.textMuted, fontSize: 11.5, marginTop: 2 }}>
-                    {fileName ? '文件已读取，可以直接导入' : '从文件管理器中选择'}
+                    {fileName ? t('opml.fileRead') : t('opml.chooseFromPicker')}
                   </Text>
                 </View>
                 {busy ? <ActivityIndicator size="small" color={palette.accent} /> : null}
               </Pressable>
             ) : (
               <Text style={[styles.webHint, { color: palette.textFaint }]}>
-                Web 预览下请直接粘贴 OPML 文本，真实设备上可以选文件。
+                {t('opml.webPaste')}
               </Text>
             )}
 
             <Text style={[styles.sectionLabel, { color: palette.textMuted }]}>
-              {Platform.OS === 'web' ? 'OPML 内容' : '或粘贴 OPML 内容'}
+              {Platform.OS === 'web' ? t('opml.contentLabel') : t('opml.pasteLabel')}
             </Text>
             <TextInput
               value={xml}
@@ -175,7 +175,7 @@ export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () 
                 style={({ pressed }) => [styles.ghostButton, { opacity: pressed ? 0.6 : 1 }]}
               >
                 <Text style={{ color: palette.textMuted, fontSize: 14, fontWeight: '600' }}>
-                  取消
+                  {t('common.cancel')}
                 </Text>
               </Pressable>
               <Pressable
@@ -187,7 +187,7 @@ export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () 
                 ]}
               >
                 <Text style={{ color: palette.accentText, fontSize: 14.5, fontWeight: '700' }}>
-                  导入订阅源
+                  {t('opml.importFeeds')}
                 </Text>
               </Pressable>
             </View>

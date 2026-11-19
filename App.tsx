@@ -1,11 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, BackHandler, StyleSheet, View } from 'react-native';
+import { Alert, Animated, AppState, BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AddFeedModal } from './src/components/AddFeedModal';
 import { TabBar, type TabKey } from './src/components/TabBar';
 import { Toast } from './src/components/Toast';
+import { I18nProvider, useI18n } from './src/lib/i18n';
 import { loadWebDavConfig, syncWithCloud } from './src/lib/webdav';
+import { applyUpdate, checkForUpdate } from './src/lib/updates';
+import {
+  flush,
+  initMonitoring,
+  loadMonitoringCfg,
+  logEvent,
+  restoreQueue,
+} from './src/lib/monitoring';
+import { fetchRemoteConfig, loadRemoteCfg } from './src/lib/remoteConfig';
 import { ArticleScreen } from './src/screens/ArticleScreen';
 import { AgentScreen } from './src/screens/AgentScreen';
 import { FeedsScreen } from './src/screens/FeedsScreen';
@@ -17,9 +27,11 @@ import { StoreProvider, useStore } from './src/store';
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StoreProvider>
-        <Root />
-      </StoreProvider>
+      <I18nProvider>
+        <StoreProvider>
+          <Root />
+        </StoreProvider>
+      </I18nProvider>
     </SafeAreaProvider>
   );
 }
@@ -35,6 +47,7 @@ function Root() {
     applyBackup,
     autoHideTabBar,
     showToast,
+    applyRemoteConfig,
   } = useStore();
   const [tab, setTab] = useState<TabKey>('timeline');
   const [articleId, setArticleId] = useState<string | null>(null);
@@ -44,6 +57,9 @@ function Root() {
   const [fade] = useState(() => new Animated.Value(0));
   const autoSyncRunning = useRef(false);
   const lastAutoSync = useRef(0);
+  const updatePromptedRef = useRef(false);
+  const appStartRef = useRef(Date.now());
+  const { t } = useI18n();
 
   useEffect(() => {
     if (!articleId) return;
@@ -80,6 +96,7 @@ function Root() {
     (id: string) => {
       const target = articles.find((a) => a.id === id);
       if (target && !target.read) toggleRead(id);
+      logEvent('article_open', { id });
       setArticleId(id);
     },
     [articles, toggleRead]
@@ -117,6 +134,52 @@ function Root() {
     const timer = setTimeout(runAutoSync, 1600);
     return () => clearTimeout(timer);
   }, [ready, runAutoSync]);
+
+  // 启动：加载监控配置 + 恢复队列 + 安装崩溃处理器 + 首屏埋点
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await loadMonitoringCfg();
+      await restoreQueue();
+      initMonitoring();
+      flush();
+      // 服务器驱动 UI：启动拉取远程配置并应用（颜色/品牌/功能）
+      await loadRemoteCfg();
+      const remote = await fetchRemoteConfig();
+      if (!cancelled && remote) applyRemoteConfig(remote);
+      if (!cancelled) {
+        logEvent('app_launch', { durationMs: Date.now() - appStartRef.current });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 启动后检查 OTA 热更新：发现新版本则提示（无需重新安装 APK）
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(async () => {
+      if (updatePromptedRef.current) return;
+      const res = await checkForUpdate();
+      if (res.status !== 'available') return;
+      updatePromptedRef.current = true;
+      Alert.alert(
+        t('settings.updateAvailable'),
+        t('settings.updateAvailableMessage', { version: res.version ?? '' }),
+        [
+          { text: t('settings.updateLater'), style: 'cancel' },
+          {
+            text: t('settings.updateNow'),
+            onPress: () => {
+              applyUpdate().catch(() => undefined);
+            },
+          },
+        ]
+      );
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [ready, t]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {

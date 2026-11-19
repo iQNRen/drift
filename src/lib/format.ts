@@ -1,15 +1,17 @@
+import { t } from './i18n';
+
 export function relativeTime(ts: number): string {
   const diff = Date.now() - ts;
   const min = Math.floor(diff / 60000);
-  if (min < 1) return '刚刚';
-  if (min < 60) return `${min} 分钟前`;
+  if (min < 1) return t('format.justNow');
+  if (min < 60) return t('format.minutesAgo', { n: min });
   const hour = Math.floor(min / 60);
-  if (hour < 24) return `${hour} 小时前`;
+  if (hour < 24) return t('format.hoursAgo', { n: hour });
   const day = Math.floor(hour / 24);
-  if (day === 1) return '昨天';
-  if (day < 7) return `${day} 天前`;
+  if (day === 1) return t('format.yesterday');
+  if (day < 7) return t('format.daysAgo', { n: day });
   const d = new Date(ts);
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  return t('format.monthDay', { month: d.getMonth() + 1, day: d.getDate() });
 }
 
 export function clockTime(ts: number): string {
@@ -19,7 +21,7 @@ export function clockTime(ts: number): string {
 
 export function fullDate(ts: number): string {
   const d = new Date(ts);
-  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  return t('format.fullDate', { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() });
 }
 
 export function dayLabel(ts: number): string {
@@ -28,19 +30,19 @@ export function dayLabel(ts: number): string {
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
   const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const diffDays = Math.round((startOfToday - startOfDay) / 86400000);
-  if (diffDays === 0) return '今天';
-  if (diffDays === 1) return '昨天';
-  if (diffDays < 7) return `${diffDays} 天前`;
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  if (diffDays === 0) return t('format.today');
+  if (diffDays === 1) return t('format.yesterday');
+  if (diffDays < 7) return t('format.daysAgo', { n: diffDays });
+  return t('format.monthDay', { month: d.getMonth() + 1, day: d.getDate() });
 }
 
 export function greeting(): string {
   const h = new Date().getHours();
-  if (h < 6) return '夜深了';
-  if (h < 11) return '早上好';
-  if (h < 14) return '中午好';
-  if (h < 19) return '下午好';
-  return '晚上好';
+  if (h < 6) return t('format.night');
+  if (h < 11) return t('format.morning');
+  if (h < 14) return t('format.noon');
+  if (h < 19) return t('format.afternoon');
+  return t('format.evening');
 }
 
 export function readingMinutes(text: string): number {

@@ -8,6 +8,7 @@ import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRe
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SwipeableRow } from '../components/SwipeableRow';
 import { relativeTime } from '../lib/format';
+import { useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
@@ -34,6 +35,7 @@ export function SavedScreen({
     refreshing,
     refreshAll,
   } = useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'starred' | 'notes'>('starred');
   const webPull = usePullToRefresh(refreshAll, refreshing);
@@ -72,14 +74,14 @@ export function SavedScreen({
         <View>
           <PullToRefreshIndicator pull={webPull.pull} refreshing={refreshing} />
           <ScreenHeader
-            eyebrow="STARRED"
-            title="收藏"
+            eyebrow={t('saved.eyebrow')}
+            title={t('saved.title')}
             subtitle={
               tab === 'notes'
-                ? `${notes.length} 条摘抄 · 长按句子随时记`
+                ? t('saved.subtitleNotes', { n: notes.length })
                 : saved.length > 0
-                  ? `${saved.length} 篇文章 · 只保存在本机`
-                  : '你的私人阅读清单'
+                  ? t('saved.subtitleArticles', { n: saved.length })
+                  : t('saved.subtitleEmpty')
             }
           />
           <View style={[styles.segRow, { backgroundColor: palette.surfaceAlt }]}>
@@ -100,7 +102,9 @@ export function SavedScreen({
                       fontWeight: active ? '700' : '500',
                     }}
                   >
-                    {key === 'starred' ? `收藏 ${saved.length}` : `笔记 ${notes.length}`}
+                    {key === 'starred'
+                      ? `${t('saved.tabStarred')} ${saved.length}`
+                      : `${t('saved.tabNotes')} ${notes.length}`}
                   </Text>
                 </Pressable>
               );
@@ -125,10 +129,10 @@ export function SavedScreen({
               <Pressable
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel="删除笔记"
+                accessibilityLabel={t('article.noteDelete')}
                 onPress={() => {
                   removeNote(item.id);
-                  showToast('笔记已删除');
+                  showToast(t('saved.noteDeleted'));
                 }}
               >
                 <Ionicons name="trash-outline" size={15} color={palette.textFaint} />
@@ -142,14 +146,14 @@ export function SavedScreen({
                 {
                   key: 'read',
                   icon: item.read ? 'mail-outline' : 'checkmark',
-                  label: item.read ? '标未读' : '标已读',
+                  label: item.read ? t('timeline.markUnread') : t('timeline.markRead'),
                   color: palette.accent,
                   onPress: () => toggleRead(item.id),
                 },
                 {
                   key: 'star',
                   icon: 'star-outline',
-                  label: '取消收藏',
+                  label: t('timeline.unstar'),
                   color: palette.danger,
                   onPress: () => toggleStar(item.id),
                 },
@@ -170,15 +174,15 @@ export function SavedScreen({
         tab === 'notes' ? (
           <EmptyState
             glyph="✎"
-            title="还没有笔记"
-            description="阅读时看到喜欢的句子，长按它就能记在这里。"
+            title={t('saved.emptyNotes')}
+            description={t('saved.emptyNotesDesc')}
           />
         ) : (
           <EmptyState
             glyph="★"
-            title="收藏夹是空的"
-            description="读到想留着的文章，点一下右上角的星标就会出现在这里。"
-            actionLabel="去时间线看看"
+            title={t('saved.emptyStarred')}
+            description={t('saved.emptyStarredDesc')}
+            actionLabel={t('saved.goTimeline')}
             onAction={onGoTimeline}
           />
         )

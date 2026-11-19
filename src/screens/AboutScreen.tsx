@@ -1,0 +1,237 @@
+import React from 'react';
+import {
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../lib/i18n';
+import { useStore } from '../store';
+import { radius, space, typeScale } from '../theme';
+
+const REPO_URL = 'https://github.com/iQNRen/rss-reader';
+
+export function AboutScreen({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { palette, remoteBrand } = useStore();
+  const { t } = useI18n();
+  const insets = useSafeAreaInsets();
+  const version = Constants.expoConfig?.version ?? '1.0.0';
+  const appName = remoteBrand?.name ?? 'Drift';
+  const tagline = remoteBrand?.tagline ?? t('about.tagline');
+
+  const openRepo = () => {
+    Linking.openURL(REPO_URL).catch(() => undefined);
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.flex}>
+        <Pressable style={styles.overlay} onPress={onClose}>
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: palette.surface,
+                paddingBottom: Math.max(insets.bottom, space.lg) + space.md,
+              },
+            ]}
+          >
+            <View style={[styles.handle, { backgroundColor: palette.border }]} />
+            <Text style={[styles.title, { color: palette.text }]}>{t('about.title')}</Text>
+
+            <ScrollView contentContainerStyle={{ gap: space.lg }} bounces={false}>
+              {/* 应用徽标 + 名称 */}
+              <View style={styles.hero}>
+                <View
+                  style={[
+                    styles.logo,
+                    { backgroundColor: palette.accentSoft, borderColor: palette.border },
+                  ]}
+                >
+                  <Ionicons name="newspaper-outline" size={30} color={palette.accent} />
+                </View>
+                <Text style={[styles.appName, { color: palette.text }]}>{appName}</Text>
+                <Text style={[styles.tagline, { color: palette.textMuted }]}>{tagline}</Text>
+                <View style={[styles.versionChip, { backgroundColor: palette.surfaceAlt }]}>
+                  <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
+                    {t('about.version')} {version}
+                  </Text>
+                </View>
+              </View>
+
+              {/* 项目介绍 */}
+              <View
+                style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+              >
+                <Text style={[styles.cardTitle, { color: palette.text }]}>
+                  {t('about.introTitle')}
+                </Text>
+                <Text style={[styles.cardBody, { color: palette.textMuted }]}>
+                  {t('about.intro')}
+                </Text>
+              </View>
+
+              {/* 信息行 */}
+              <View
+                style={[styles.group, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+              >
+                <Row palette={palette} label={t('about.version')} value={version} />
+                <Divider palette={palette} />
+                <Row
+                  palette={palette}
+                  label={t('about.repo')}
+                  value="GitHub ›"
+                  onPress={openRepo}
+                  valueColor={palette.accent}
+                />
+                <Divider palette={palette} />
+                <Row palette={palette} label={t('about.tech')} value={t('about.techValue')} />
+              </View>
+
+              <Text style={[styles.footer, { color: palette.textFaint }]}>
+                © 2026 iQNRen · Drift
+              </Text>
+            </ScrollView>
+          </View>
+        </Pressable>
+      </View>
+    </Modal>
+  );
+}
+
+function Row({
+  palette,
+  label,
+  value,
+  onPress,
+  valueColor,
+}: {
+  palette: ReturnType<typeof useStore>['palette'];
+  label: string;
+  value: string;
+  onPress?: () => void;
+  valueColor?: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.65 : 1 }]}
+    >
+      <Text style={[styles.rowLabel, { color: palette.text }]}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        style={[styles.rowValue, { color: valueColor ?? palette.textMuted }]}
+      >
+        {value}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Divider({ palette }: { palette: ReturnType<typeof useStore>['palette'] }) {
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: palette.border }} />;
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  overlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.42)',
+  },
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: space.xl,
+    paddingTop: space.md,
+    maxHeight: '84%',
+  },
+  handle: {
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: space.xs,
+  },
+  title: {
+    fontSize: typeScale.headline + 2,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+  },
+  hero: {
+    alignItems: 'center',
+    paddingVertical: space.md,
+    gap: space.sm,
+  },
+  logo: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  appName: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  tagline: {
+    fontSize: 12.5,
+    textAlign: 'center',
+  },
+  versionChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    marginTop: 2,
+  },
+  card: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg,
+    gap: space.sm,
+  },
+  cardTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+  },
+  cardBody: {
+    fontSize: 12.5,
+    lineHeight: 20,
+  },
+  group: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: 14,
+  },
+  rowLabel: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  rowValue: {
+    flexShrink: 1,
+    fontSize: 12.5,
+    textAlign: 'right',
+  },
+  footer: {
+    textAlign: 'center',
+    fontSize: 11,
+    paddingTop: space.sm,
+  },
+});

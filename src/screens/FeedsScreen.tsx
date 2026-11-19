@@ -17,6 +17,8 @@ import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRe
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { relativeTime } from '../lib/format';
+import { categoryIcon } from '../lib/categoryIcon';
+import { useI18n } from '../lib/i18n';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
 import type { Category, Feed } from '../types';
@@ -42,6 +44,7 @@ export function FeedsScreen({
     setFeedCategory,
     showToast,
   } = useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const webPull = usePullToRefresh(refreshAll, refreshing);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
@@ -74,12 +77,12 @@ export function FeedsScreen({
   const openAddCategory = () => {
     setSheet({
       type: 'prompt',
-      title: '新建分类',
-      placeholder: '分类名称，例如：科技、新闻',
-      submitLabel: '创建',
+      title: t('feeds.newCategory'),
+      placeholder: t('feeds.categoryNamePlaceholder'),
+      submitLabel: t('feeds.create'),
       onSubmit: (name) => {
         const id = addCategory(name);
-        showToast(`已创建分类「${name}」`);
+        showToast(t('feeds.categoryCreated', { name }));
         setCollapsed((prev) => ({ ...prev, [id]: false }));
       },
     });
@@ -88,13 +91,13 @@ export function FeedsScreen({
   const openRenameCategory = (category: Category) => {
     setSheet({
       type: 'prompt',
-      title: '重命名分类',
-      placeholder: '分类名称',
+      title: t('feeds.renameCategory'),
+      placeholder: t('feeds.categoryName'),
       initial: category.name,
-      submitLabel: '保存',
+      submitLabel: t('common.save'),
       onSubmit: (name) => {
         renameCategory(category.id, name);
-        showToast(`已重命名为「${name}」`);
+        showToast(t('feeds.categoryRenamed', { name }));
       },
     });
   };
@@ -102,39 +105,39 @@ export function FeedsScreen({
   const openMoveFeed = (feed: Feed) => {
     setSheet({
       type: 'options',
-      title: '移动到分类',
+      title: t('feeds.moveCategory'),
       subtitle: feed.title,
       options: [
         {
-          label: '未分类',
+          label: t('feeds.uncategorized'),
           icon: 'layers-outline',
           current: !feed.categoryId,
           onPress: () => {
             setFeedCategory(feed.id, null);
-            showToast(`「${feed.title}」已移到未分类`);
+            showToast(t('feeds.movedToUncategorized', { name: feed.title }));
           },
         },
         ...catList.map((category) => ({
           label: category.name,
-          icon: 'folder-outline' as const,
+          icon: categoryIcon(category.name).icon,
           current: feed.categoryId === category.id,
           onPress: () => {
             setFeedCategory(feed.id, category.id);
-            showToast(`「${feed.title}」已移到「${category.name}」`);
+            showToast(t('feeds.movedToCategory', { name: feed.title, cat: category.name }));
           },
         })),
         {
-          label: '新建分类…',
+          label: t('feeds.newCategoryEllipsis'),
           icon: 'add-circle-outline',
           onPress: openAddCategory,
         },
         {
-          label: '取消订阅',
+          label: t('feeds.unsubscribe'),
           icon: 'trash-outline',
           destructive: true,
           onPress: () => {
             removeFeed(feed.id);
-            showToast(`已移除「${feed.title}」`);
+            showToast(t('feeds.feedRemoved', { name: feed.title }));
           },
         },
       ],
@@ -146,20 +149,20 @@ export function FeedsScreen({
     setSheet({
       type: 'options',
       title: category.name,
-      subtitle: `${count} 个订阅源`,
+      subtitle: t('feeds.countFeeds', { n: count }),
       options: [
         {
-          label: '重命名',
+          label: t('feeds.renameCategory'),
           icon: 'create-outline',
           onPress: () => openRenameCategory(category),
         },
         {
-          label: '删除分类',
+          label: t('feeds.deleteCategory'),
           icon: 'trash-outline',
           destructive: true,
           onPress: () => {
             removeCategory(category.id);
-            showToast(`已删除分类「${category.name}」`);
+            showToast(t('feeds.categoryDeleted', { name: category.name }));
           },
         },
       ],
@@ -194,9 +197,12 @@ export function FeedsScreen({
             }}
           >
             {feed.error
-              ? `同步失败 · ${feed.error}`
+              ? t('feeds.syncFailed', { msg: feed.error })
               : feed.lastFetchedAt
-                ? `${relativeTime(feed.lastFetchedAt)}更新 · ${feed.description || feed.siteUrl}`
+                ? t('feeds.updatedAgo', {
+                    time: relativeTime(feed.lastFetchedAt),
+                    rest: feed.description || feed.siteUrl,
+                  })
                 : feed.description || feed.siteUrl}
           </Text>
         </View>
@@ -214,6 +220,7 @@ export function FeedsScreen({
     const groupFeeds = byCat.get(category.id) ?? [];
     const isCollapsed = collapsed[category.id];
     const groupUnread = groupFeeds.reduce((sum, feed) => sum + unreadOf(feed.id), 0);
+    const { icon, activeIcon } = categoryIcon(category.name);
     return (
       <View key={category.id}>
         <Pressable
@@ -223,7 +230,7 @@ export function FeedsScreen({
           style={({ pressed }) => [styles.groupHead, { opacity: pressed ? 0.7 : 1 }]}
         >
           <Ionicons
-            name={isCollapsed ? 'folder-outline' : 'folder-open-outline'}
+            name={isCollapsed ? icon : activeIcon}
             size={15}
             color={palette.textMuted}
           />
@@ -252,7 +259,7 @@ export function FeedsScreen({
               autoFocus
               onSubmitEditing={commitRename}
               style={[styles.renameInput, { color: palette.text }]}
-              placeholder="分类名称"
+              placeholder={t('feeds.categoryName')}
               placeholderTextColor={palette.textFaint}
               returnKeyType="done"
             />
@@ -302,23 +309,23 @@ export function FeedsScreen({
     >
       <PullToRefreshIndicator pull={webPull.pull} refreshing={refreshing} />
       <ScreenHeader
-        eyebrow="LIBRARY"
-        title="订阅源"
-        subtitle="点击订阅源可移动分类 · 长按分类可管理"
+        eyebrow={t('feeds.eyebrow')}
+        title={t('feeds.title')}
+        subtitle={t('feeds.subtitle')}
         right={
           <Pressable
             onPress={() =>
               setSheet({
                 type: 'options',
-                title: '新建',
+                title: t('feeds.newTitle'),
                 options: [
                   {
-                    label: '添加订阅源',
+                    label: t('feeds.addFeed'),
                     icon: 'add-circle-outline',
                     onPress: onAddFeed,
                   },
                   {
-                    label: '新建分类',
+                    label: t('feeds.newCategory'),
                     icon: 'folder-open-outline',
                     onPress: openAddCategory,
                   },
@@ -336,19 +343,19 @@ export function FeedsScreen({
       />
 
       <View style={[styles.statsCard, { backgroundColor: palette.surface }]}>
-        <Stat label="订阅" value={stats.feeds} palette={palette} />
+        <Stat label={t('feeds.statFeeds')} value={stats.feeds} palette={palette} />
         <View style={[styles.statDivider, { backgroundColor: palette.border }]} />
-        <Stat label="未读" value={stats.unread} palette={palette} accent />
+        <Stat label={t('feeds.statUnread')} value={stats.unread} palette={palette} accent />
         <View style={[styles.statDivider, { backgroundColor: palette.border }]} />
-        <Stat label="收藏" value={stats.starred} palette={palette} />
+        <Stat label={t('feeds.statStarred')} value={stats.starred} palette={palette} />
       </View>
 
       {feeds.length === 0 ? (
         <EmptyState
           glyph="❏"
-          title="还没有订阅源"
-          description="添加第一个 RSS 地址，开始你自己的信息流。"
-          actionLabel="添加订阅源"
+          title={t('feeds.emptyTitle')}
+          description={t('feeds.emptyDesc')}
+          actionLabel={t('feeds.addFeed')}
           onAction={onAddFeed}
         />
       ) : (
@@ -362,7 +369,9 @@ export function FeedsScreen({
             ]}
           >
             <Ionicons name="layers-outline" size={14} color={palette.textFaint} />
-            <Text style={[styles.groupTitle, { color: palette.textMuted }]}>未分类</Text>
+            <Text style={[styles.groupTitle, { color: palette.textMuted }]}>
+              {t('feeds.uncategorized')}
+            </Text>
             <Text style={{ color: palette.textFaint, fontSize: 11.5 }}>{ungrouped.length}</Text>
           </View>
 
@@ -379,14 +388,14 @@ export function FeedsScreen({
             </View>
           ) : (
             <Text style={[styles.tip, { color: palette.textFaint }]}>
-              所有订阅源都已归档到分类。长按分类可重命名或删除。
+              {t('feeds.allArchived')}
             </Text>
           )}
         </>
       )}
 
       <Text style={[styles.tip, { color: palette.textFaint }]}>
-        所有数据都保存在本机，不经过任何服务器。
+        {t('feeds.localOnly')}
       </Text>
 
       <ActionSheet sheet={sheet} onClose={() => setSheet(null)} />

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,12 +22,17 @@ import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRe
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SwipeableRow } from '../components/SwipeableRow';
 import { clockTime, greeting } from '../lib/format';
+import { categoryIcon } from '../lib/categoryIcon';
+import { t as tModule, useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
 import { noFocusRing, radius, space } from '../theme';
 import type { Article, TimelineFilter } from '../types';
 
 const UNCATEGORIZED = '__uncategorized__';
+
+// 懒加载：每批渲染的文章数，下滑到底再补一批
+const RENDER_CHUNK = 20;
 
 export function TimelineScreen({
   onOpenArticle,
@@ -51,7 +56,9 @@ export function TimelineScreen({
     markAllRead,
     toggleStar,
     toggleRead,
+    remoteFeatures,
   } = useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<TimelineFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
@@ -60,6 +67,11 @@ export function TimelineScreen({
   const listRef = useRef<SectionList<Article>>(null);
   const [showTop, setShowTop] = useState(false);
   const showTopRef = useRef(false);
+  // 懒加载游标：只渲染前 renderLimit 条，滑到底再增加
+  const [renderLimit, setRenderLimit] = useState(RENDER_CHUNK);
+  useEffect(() => {
+    setRenderLimit(RENDER_CHUNK);
+  }, [filter, categoryFilter, query]);
   const webPull = usePullToRefresh(refreshAll, refreshing);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
 
@@ -119,7 +131,10 @@ export function TimelineScreen({
 
   const sections = useMemo(() => {
     const groups: { title: string; data: Article[] }[] = [];
+    let count = 0;
     for (const article of visible) {
+      // 懒加载：只组装前 renderLimit 条，滑到底再补下一批
+      if (count >= renderLimit) break;
       const label = dayGroup(article.publishedAt);
       const last = groups[groups.length - 1];
       if (last && last.title === label) {
@@ -127,21 +142,29 @@ export function TimelineScreen({
       } else {
         groups.push({ title: label, data: [article] });
       }
+      count += 1;
     }
     return groups;
-  }, [visible]);
+  }, [visible, renderLimit]);
+
+  const loadMore = () => {
+    if (visible.length <= renderLimit) return;
+    setRenderLimit((prev) => Math.min(prev + RENDER_CHUNK, visible.length));
+  };
 
   const subtitle = query.trim()
-    ? `找到 ${visible.length} 篇匹配的文章`
+    ? t('timeline.foundArticles', { n: visible.length })
     : categoryFilter
-      ? `${visible.length} 篇 · ${
-          categoryFilter === UNCATEGORIZED
-            ? '未分类'
-            : (categories.find((c) => c.id === categoryFilter)?.name ?? '分类')
-        }`
+      ? t('timeline.countCategory', {
+          n: visible.length,
+          name:
+            categoryFilter === UNCATEGORIZED
+              ? t('feeds.uncategorized')
+              : (categories.find((c) => c.id === categoryFilter)?.name ?? t('feeds.uncategorized')),
+        })
       : unreadCount > 0
-        ? `${unreadCount} 篇未读 · ${feeds.length} 个订阅源`
-        : `都读完了 · ${feeds.length} 个订阅源`;
+        ? t('timeline.countAll', { unread: unreadCount, feeds: feeds.length })
+        : t('timeline.countAllRead', { feeds: feeds.length });
 
   const closeSearch = () => {
     setSearchOpen(false);
@@ -152,29 +175,41 @@ export function TimelineScreen({
   const confirmMarkAllRead = () => {
     if (unreadCount === 0) return;
     if (Platform.OS === 'web') {
-      if (window.confirm(`将 ${unreadCount} 篇未读全部标为已读？`)) markAllRead();
+      if (window.confirm(t('timeline.markAllReadConfirm', { n: unreadCount }))) markAllRead();
       return;
     }
-    Alert.alert('全部标为已读', `将 ${unreadCount} 篇未读文章标为已读，操作无法撤销。`, [
-      { text: '取消', style: 'cancel' },
-      { text: '标为已读', onPress: () => markAllRead() },
-    ]);
+    Alert.alert(
+      t('timeline.markAllReadTitle'),
+      t('timeline.markAllReadMessage', { n: unreadCount }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('timeline.markRead'), onPress: () => markAllRead() },
+      ]
+    );
   };
 
   const emptyState = query.trim()
     ? {
         glyph: '◌',
-        title: '没有找到文章',
-        description: '换个关键词试试。搜索范围是标题、摘要、作者和订阅源名称。',
+        title: t('timeline.emptySearchTitle'),
+        description: t('timeline.emptySearchDesc'),
       }
     : filter === 'starred'
-      ? { glyph: '★', title: '还没有收藏', description: '点文章右上角的星标，稍后回来读。' }
+      ? {
+          glyph: '★',
+          title: t('saved.emptyStarred'),
+          description: t('timeline.emptyStarredDesc'),
+        }
       : filter === 'unread'
-        ? { glyph: '◌', title: '未读清零了', description: '去订阅源里加几个新源，或者下拉同步一次。' }
+        ? {
+            glyph: '◌',
+            title: t('timeline.emptyUnreadTitle'),
+            description: t('timeline.emptyUnreadDesc'),
+          }
         : {
             glyph: '◌',
-            title: '这里很安静',
-            description: '还没有订阅任何内容，先添加一个 RSS 源。',
+            title: t('timeline.emptyTitle'),
+            description: t('timeline.emptyDesc'),
           };
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -214,6 +249,8 @@ export function TimelineScreen({
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.4}
         {...webPull.scrollProps}
         onScroll={(e) => {
           handleScroll(e);
@@ -253,7 +290,7 @@ export function TimelineScreen({
                   {unreadCount > 0 ? (
                     <IconButton
                       icon="checkmark-done-outline"
-                      label="全部标为已读"
+                      label={t('timeline.markAllReadTitle')}
                       onPress={confirmMarkAllRead}
                     />
                   ) : null}
@@ -269,12 +306,9 @@ export function TimelineScreen({
                     onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
                     active={searchOpen}
                   />
-                  <IconButton icon="sparkles-outline" onPress={onOpenAgent} accent />
-                  <IconButton
-                    icon="refresh-outline"
-                    onPress={refreshAll}
-                    loading={refreshing}
-                  />
+                  {remoteFeatures?.showAgent !== false ? (
+                    <IconButton icon="sparkles-outline" onPress={onOpenAgent} accent />
+                  ) : null}
                 </View>
               }
             />
@@ -286,7 +320,7 @@ export function TimelineScreen({
                   autoFocus
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="搜索标题、摘要、作者或来源"
+                  placeholder={t('timeline.searchPlaceholder')}
                   placeholderTextColor={palette.textFaint}
                   style={[styles.searchInput, noFocusRing, { color: palette.text }]}
                   returnKeyType="search"
@@ -303,7 +337,7 @@ export function TimelineScreen({
                   style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }]}
                 >
                   <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '600' }}>
-                    取消
+                    {t('timeline.searchCancel')}
                   </Text>
                 </Pressable>
               </View>
@@ -317,7 +351,7 @@ export function TimelineScreen({
                 keyboardShouldPersistTaps="handled"
               >
                 <SourceTab
-                  label="全部"
+                  label={t('timeline.filterAll')}
                   color={palette.accent}
                   active={!categoryFilter}
                   onPress={() => setCategoryFilter(null)}
@@ -333,7 +367,7 @@ export function TimelineScreen({
                 ))}
                 {hasUncategorized ? (
                   <CategoryTab
-                    label="未分类"
+                    label={t('feeds.uncategorized')}
                     unread={uncategorizedUnread}
                     active={categoryFilter === UNCATEGORIZED}
                     onPress={() =>
@@ -352,7 +386,7 @@ export function TimelineScreen({
                 ]}
               >
                 <Text style={{ color: palette.danger, fontSize: 11.5, fontWeight: '600' }}>
-                  {brokenFeeds.length} 个源刷新失败
+                  {t('timeline.brokenFeeds', { n: brokenFeeds.length })}
                 </Text>
                 <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 11 }}>
                   {brokenFeeds[0].title}：{brokenFeeds[0].error}
@@ -360,7 +394,7 @@ export function TimelineScreen({
               </View>
             ) : lastRefreshAt ? (
               <Text style={[styles.updated, { color: palette.textFaint }]}>
-                上次同步 {clockTime(lastRefreshAt)}
+                {t('timeline.lastSync', { time: clockTime(lastRefreshAt) })}
               </Text>
             ) : null}
           </View>
@@ -375,14 +409,14 @@ export function TimelineScreen({
                 {
                   key: 'read',
                   icon: item.read ? 'mail-outline' : 'checkmark',
-                  label: item.read ? '标未读' : '标已读',
+                  label: item.read ? t('timeline.markUnread') : t('timeline.markRead'),
                   color: palette.accent,
                   onPress: () => toggleRead(item.id),
                 },
                 {
                   key: 'star',
                   icon: item.starred ? 'star-outline' : 'star',
-                  label: item.starred ? '取消收藏' : '收藏',
+                  label: item.starred ? t('timeline.unstar') : t('timeline.star'),
                   color: item.starred ? palette.danger : '#2F6FEB',
                   onPress: () => toggleStar(item.id),
                 },
@@ -404,7 +438,7 @@ export function TimelineScreen({
             title={emptyState.title}
             description={emptyState.description}
             actionLabel={
-              !query.trim() && !categoryFilter && filter === 'all' ? '添加订阅源' : undefined
+              !query.trim() && !categoryFilter && filter === 'all' ? t('timeline.addFeed') : undefined
             }
             onAction={onAddFeed}
           />
@@ -545,6 +579,7 @@ function CategoryTab({
   onPress: () => void;
 }) {
   const { palette } = useStore();
+  const { icon, activeIcon } = categoryIcon(label);
   return (
     <Pressable
       onPress={onPress}
@@ -552,7 +587,7 @@ function CategoryTab({
     >
       <View style={styles.sourceTabInner}>
         <Ionicons
-          name={active ? 'folder-open' : 'folder-outline'}
+          name={active ? activeIcon : icon}
           size={13}
           color={active ? palette.accent : palette.textMuted}
         />
@@ -591,10 +626,10 @@ function dayGroup(ts: number): string {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const that = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const diff = Math.round((today - that) / 86400000);
-  if (diff <= 0) return '今天';
-  if (diff === 1) return '昨天';
-  if (diff < 7) return `${diff} 天前`;
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  if (diff <= 0) return tModule('timeline.today');
+  if (diff === 1) return tModule('timeline.yesterday');
+  if (diff < 7) return tModule('timeline.daysAgo', { n: diff });
+  return tModule('timeline.monthDay', { month: d.getMonth() + 1, day: d.getDate() });
 }
 
 const styles = StyleSheet.create({

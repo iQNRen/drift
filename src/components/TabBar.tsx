@@ -13,17 +13,18 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n, type I18nKey } from '../lib/i18n';
 import { useStore } from '../store';
 
 export type TabKey = 'timeline' | 'feeds' | 'saved' | 'settings';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
-const TABS: { key: TabKey; label: string; icon: IoniconName; activeIcon: IoniconName }[] = [
-  { key: 'timeline', label: '时间线', icon: 'reader-outline', activeIcon: 'reader' },
-  { key: 'feeds', label: '订阅源', icon: 'grid-outline', activeIcon: 'grid' },
-  { key: 'saved', label: '收藏', icon: 'bookmark-outline', activeIcon: 'bookmark' },
-  { key: 'settings', label: '设置', icon: 'options-outline', activeIcon: 'options' },
+const TABS: { key: TabKey; labelKey: I18nKey; icon: IoniconName; activeIcon: IoniconName }[] = [
+  { key: 'timeline', labelKey: 'tab.timeline', icon: 'reader-outline', activeIcon: 'reader' },
+  { key: 'feeds', labelKey: 'tab.feeds', icon: 'grid-outline', activeIcon: 'grid' },
+  { key: 'saved', labelKey: 'tab.saved', icon: 'bookmark-outline', activeIcon: 'bookmark' },
+  { key: 'settings', labelKey: 'tab.settings', icon: 'options-outline', activeIcon: 'options' },
 ];
 
 const ITEM_WIDTH = 96;
@@ -43,6 +44,7 @@ export function TabBar({
   hidden?: boolean;
 }) {
   const { palette, isDark } = useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width: winWidth } = useWindowDimensions();
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -169,8 +171,8 @@ export function TabBar({
                 accessibilityRole="tab"
                 accessibilityLabel={
                   badge > 0 && !isActive
-                    ? `${tab.label}（${badge > 99 ? '99+' : badge}）`
-                    : tab.label
+                    ? `${t(tab.labelKey)}（${badge > 99 ? '99+' : badge}）`
+                    : t(tab.labelKey)
                 }
                 accessibilityState={{ selected: isActive }}
                 onPress={() => onChange(tab.key)}
@@ -203,7 +205,7 @@ export function TabBar({
                     },
                   ]}
                 >
-                  {tab.label}
+                  {t(tab.labelKey)}
                 </Text>
               </Pressable>
             );

@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../lib/i18n';
 import { useStore } from '../store';
 import { noFocusRing, radius, space, typeScale } from '../theme';
 
@@ -33,15 +34,18 @@ export function AddFeedModal({
   onClose: () => void;
   onAdded?: () => void;
 }) {
-  const { palette, addFeed } = useStore();
+  const { palette, addFeed, categories } = useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [url, setUrl] = useState('');
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const close = () => {
     if (busy) return;
     setUrl('');
+    setCategoryId(null);
     setError(null);
     onClose();
   };
@@ -51,12 +55,13 @@ export function AddFeedModal({
     setBusy(true);
     setError(null);
     try {
-      await addFeed(url);
+      await addFeed(url, categoryId);
       setUrl('');
+      setCategoryId(null);
       onAdded?.();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '添加失败，请检查地址');
+      setError(err instanceof Error ? err.message : t('addFeed.error'));
     } finally {
       setBusy(false);
     }
@@ -80,9 +85,9 @@ export function AddFeedModal({
             onPress={() => undefined}
           >
             <View style={[styles.handle, { backgroundColor: palette.border }]} />
-            <Text style={[styles.title, { color: palette.text }]}>添加订阅源</Text>
+            <Text style={[styles.title, { color: palette.text }]}>{t('addFeed.title')}</Text>
             <Text style={[styles.hint, { color: palette.textMuted }]}>
-              粘贴 RSS / Atom 地址，抓取只在本地进行。
+              {t('addFeed.hint')}
             </Text>
 
             <View
@@ -100,7 +105,7 @@ export function AddFeedModal({
                   setUrl(text);
                   if (error) setError(null);
                 }}
-                placeholder="https://example.com/feed"
+                placeholder={t('addFeed.urlPlaceholder')}
                 placeholderTextColor={palette.textFaint}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -116,7 +121,71 @@ export function AddFeedModal({
               <Text style={[styles.error, { color: palette.danger }]}>{error}</Text>
             ) : null}
 
-            <Text style={[styles.sectionLabel, { color: palette.textMuted }]}>热门推荐</Text>
+            {/* 选择分类（默认未分类） */}
+            <View style={{ gap: space.sm }}>
+              <Text style={[styles.sectionLabel, { color: palette.textMuted }]}>
+                {t('addFeed.category')}
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chips}
+                keyboardShouldPersistTaps="handled"
+              >
+                <Pressable
+                  onPress={() => setCategoryId(null)}
+                  style={({ pressed }) => [
+                    styles.suggestion,
+                    {
+                      backgroundColor: categoryId === null ? palette.accent : palette.surfaceAlt,
+                      borderColor: categoryId === null ? palette.accent : palette.border,
+                      opacity: pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: categoryId === null ? palette.accentText : palette.text,
+                      fontSize: 12.5,
+                      fontWeight: '600',
+                    }}
+                  >
+                    {t('addFeed.uncategorized')}
+                  </Text>
+                </Pressable>
+                {(categories ?? []).map((cat) => {
+                  const selected = categoryId === cat.id;
+                  return (
+                    <Pressable
+                      key={cat.id}
+                      onPress={() => setCategoryId(cat.id)}
+                      style={({ pressed }) => [
+                        styles.suggestion,
+                        {
+                          backgroundColor: selected ? palette.accent : palette.surfaceAlt,
+                          borderColor: selected ? palette.accent : palette.border,
+                          opacity: pressed ? 0.7 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: selected ? palette.accentText : palette.text,
+                          fontSize: 12.5,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {cat.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            <Text style={[styles.sectionLabel, { color: palette.textMuted }]}>
+              {t('addFeed.popular')}
+            </Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -153,7 +222,7 @@ export function AddFeedModal({
                 style={({ pressed }) => [styles.ghostButton, { opacity: pressed ? 0.6 : 1 }]}
               >
                 <Text style={{ color: palette.textMuted, fontSize: 14, fontWeight: '600' }}>
-                  取消
+                  {t('common.cancel')}
                 </Text>
               </Pressable>
               <Pressable
@@ -171,7 +240,7 @@ export function AddFeedModal({
                   <ActivityIndicator color={palette.accentText} />
                 ) : (
                   <Text style={{ color: palette.accentText, fontSize: 14.5, fontWeight: '700' }}>
-                    订阅
+                    {t('addFeed.subscribe')}
                   </Text>
                 )}
               </Pressable>

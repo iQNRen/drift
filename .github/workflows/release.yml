@@ -1,0 +1,49 @@
+name: Build & Publish
+
+# 推送到 main 或手动触发：发布 OTA 热更新 + 构建 Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # 1) OTA 热更新：已安装用户下次启动自动拉取，无需重装 APK
+      - name: Publish OTA update (hot update)
+        run: eas update --platform android --branch production --non-interactive
+
+      # 2) 云端构建 Android APK（production 配置 buildType=apk）
+      - name: Build Android APK
+        run: eas build --platform android --profile production --non-interactive
+
+      # 3) 把 EAS 构建产物下载到本工作区并作为 GitHub Actions artifact 上传
+      - name: Download APK artifact
+        run: eas artifact:download --platform android --output ./artifacts
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-android-apk
+          path: ./artifacts/*.apk
+          retention-days: 30

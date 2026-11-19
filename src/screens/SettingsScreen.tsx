@@ -9,11 +9,18 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OpmlModal } from '../components/OpmlModal';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { WebDavModal } from '../components/WebDavModal';
+import { MonitoringModal } from '../components/MonitoringModal';
+import { RemoteConfigModal } from '../components/RemoteConfigModal';
+import { AboutScreen } from './AboutScreen';
+import { AiSettingsScreen } from './AiSettingsScreen';
+import { useI18n, type I18nKey, type Locale } from '../lib/i18n';
 import { buildOpml } from '../lib/opml';
+import { applyUpdate, checkForUpdate } from '../lib/updates';
 import { useStore } from '../store';
 import { radius, space, typeScale } from '../theme';
 import type { ThemeMode } from '../theme';
@@ -21,19 +28,24 @@ import type { ReaderFont } from '../types';
 
 const THEME_MODES: {
   key: ThemeMode;
-  label: string;
+  labelKey: I18nKey;
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { key: 'system', label: '跟随系统', icon: 'contrast-outline', activeIcon: 'contrast' },
-  { key: 'light', label: '浅色', icon: 'sunny-outline', activeIcon: 'sunny' },
-  { key: 'dark', label: '深色', icon: 'moon-outline', activeIcon: 'moon' },
+  { key: 'system', labelKey: 'settings.themeSystem', icon: 'contrast-outline', activeIcon: 'contrast' },
+  { key: 'light', labelKey: 'settings.themeLight', icon: 'sunny-outline', activeIcon: 'sunny' },
+  { key: 'dark', labelKey: 'settings.themeDark', icon: 'moon-outline', activeIcon: 'moon' },
 ];
 
-const FONTS: { key: ReaderFont; label: string; size: number }[] = [
-  { key: 'small', label: '小', size: 11.5 },
-  { key: 'normal', label: '标准', size: 12.5 },
-  { key: 'large', label: '大', size: 14.5 },
+const FONTS: { key: ReaderFont; labelKey: I18nKey; size: number }[] = [
+  { key: 'small', labelKey: 'settings.fontSmall', size: 11.5 },
+  { key: 'normal', labelKey: 'settings.fontNormal', size: 12.5 },
+  { key: 'large', labelKey: 'settings.fontLarge', size: 14.5 },
+];
+
+const LANGUAGES: { key: Locale; labelKey: I18nKey }[] = [
+  { key: 'zh', labelKey: 'settings.languageZh' },
+  { key: 'en', labelKey: 'settings.languageEn' },
 ];
 
 export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
@@ -46,14 +58,52 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
     feeds,
     autoHideTabBar,
     setAutoHideTabBar,
+    aiSummary,
+    setAiSummary,
+    aiConfig,
     refreshAll,
     refreshing,
     resetLocal,
     showToast,
   } = useStore();
+  const { locale, setLocale, t } = useI18n();
   const insets = useSafeAreaInsets();
   const [opmlVisible, setOpmlVisible] = useState(false);
   const [webdavVisible, setWebdavVisible] = useState(false);
+  const [aiVisible, setAiVisible] = useState(false);
+  const [monitoringVisible, setMonitoringVisible] = useState(false);
+  const [remoteVisible, setRemoteVisible] = useState(false);
+  const [aboutVisible, setAboutVisible] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+
+  const runUpdateCheck = async () => {
+    if (updating) return;
+    setUpdating(true);
+    const res = await checkForUpdate();
+    setUpdating(false);
+    if (res.status === 'available') {
+      Alert.alert(
+        t('settings.updateAvailable'),
+        t('settings.updateAvailableMessage', { version: res.version ?? '' }),
+        [
+          { text: t('settings.updateLater'), style: 'cancel' },
+          {
+            text: t('settings.updateNow'),
+            onPress: () => {
+              applyUpdate().catch(() => undefined);
+            },
+          },
+        ]
+      );
+    } else if (res.status === 'none') {
+      showToast(t('settings.updateLatest'));
+    } else if (res.status === 'unsupported') {
+      showToast(t('settings.updateUnsupported'));
+    } else {
+      showToast(t('settings.updateFail'));
+    }
+  };
 
   const exportOpml = async () => {
     if (feeds.length === 0) return;
@@ -63,14 +113,14 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
     try {
       await Share.share({ title: 'drift-subscriptions.opml', message: opml });
     } catch {
-      showToast('导出失败，请稍后再试');
+      showToast(t('settings.exportFailed'));
     }
   };
 
   const confirmReset = () => {
-    Alert.alert('恢复示例数据', '会清空当前订阅与阅读记录，并回到内置示例。', [
-      { text: '取消', style: 'cancel' },
-      { text: '恢复', style: 'destructive', onPress: () => resetLocal() },
+    Alert.alert(t('settings.resetTitle'), t('settings.resetMessage'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('settings.resetData'), style: 'destructive', onPress: () => resetLocal() },
     ]);
   };
 
@@ -82,17 +132,23 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
           paddingBottom: 86 + insets.bottom,
         }}
       >
-      <ScreenHeader eyebrow="SETTINGS" title="设置" subtitle="本地优先，没有账号，没有追踪" />
+      <ScreenHeader
+        eyebrow={t('settings.eyebrow')}
+        title={t('settings.title')}
+        subtitle={t('settings.subtitle')}
+      />
 
-      <Text style={[styles.groupLabel, { color: palette.textMuted }]}>外观</Text>
+      <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
+        {t('settings.groupAppearance')}
+      </Text>
       <View
         style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}
       >
         <View style={styles.row}>
           <View style={styles.rowMain}>
-            <Text style={[styles.rowTitle, { color: palette.text }]}>主题</Text>
+            <Text style={[styles.rowTitle, { color: palette.text }]}>{t('settings.theme')}</Text>
             <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
-              {THEME_MODES.find((mode) => mode.key === themeMode)?.label}
+              {t(THEME_MODES.find((mode) => mode.key === themeMode)?.labelKey ?? 'settings.themeSystem')}
             </Text>
           </View>
           {/* 图标分段切换：跟随系统 / 浅色 / 深色 */}
@@ -103,7 +159,7 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
                 <Pressable
                   key={mode.key}
                   accessibilityRole="button"
-                  accessibilityLabel={`切换主题为${mode.label}`}
+                  accessibilityLabel={t(mode.labelKey)}
                   accessibilityState={{ selected: active }}
                   onPress={() => setThemeMode(mode.key)}
                   style={({ pressed }) => [
@@ -125,9 +181,11 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
         <Divider palette={palette} />
         <View style={styles.row}>
           <View style={styles.rowMain}>
-            <Text style={[styles.rowTitle, { color: palette.text }]}>阅读字号</Text>
+            <Text style={[styles.rowTitle, { color: palette.text }]}>
+              {t('settings.readerFont')}
+            </Text>
             <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
-              {FONTS.find((item) => item.key === readerFont)?.label}
+              {t(FONTS.find((item) => item.key === readerFont)?.labelKey ?? 'settings.fontNormal')}
             </Text>
           </View>
           <View style={[styles.seg, { backgroundColor: palette.surfaceAlt }]}>
@@ -137,7 +195,7 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
                 <Pressable
                   key={item.key}
                   accessibilityRole="button"
-                  accessibilityLabel={`阅读字号切换为${item.label}`}
+                  accessibilityLabel={t(item.labelKey)}
                   accessibilityState={{ selected: active }}
                   onPress={() => setReaderFont(item.key)}
                   style={({ pressed }) => [
@@ -153,7 +211,47 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
                       fontWeight: '700',
                     }}
                   >
-                    {item.label}
+                    {t(item.labelKey)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        <Divider palette={palette} />
+        <View style={styles.row}>
+          <View style={styles.rowMain}>
+            <Text style={[styles.rowTitle, { color: palette.text }]}>
+              {t('settings.language')}
+            </Text>
+            <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
+              {locale === 'en' ? t('settings.languageEn') : t('settings.languageZh')}
+            </Text>
+          </View>
+          <View style={[styles.seg, { backgroundColor: palette.surfaceAlt }]}>
+            {LANGUAGES.map((item) => {
+              const active = locale === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(item.labelKey)}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setLocale(item.key)}
+                  style={({ pressed }) => [
+                    styles.segBtn,
+                    active && { backgroundColor: palette.text },
+                    { opacity: pressed && !active ? 0.6 : 1 },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: active ? palette.bg : palette.textMuted,
+                      fontSize: 12,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {t(item.labelKey)}
                   </Text>
                 </Pressable>
               );
@@ -168,9 +266,11 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
           style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
         >
           <View style={styles.rowMain}>
-            <Text style={[styles.rowTitle, { color: palette.text }]}>自动隐藏标签栏</Text>
+            <Text style={[styles.rowTitle, { color: palette.text }]}>
+              {t('settings.autoHideTabBar')}
+            </Text>
             <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
-              下滑隐藏，上滑显示
+              {t('settings.autoHideTabBarDetail')}
             </Text>
           </View>
           <View
@@ -193,74 +293,160 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
             />
           </View>
         </Pressable>
+        <Divider palette={palette} />
+        <Pressable
+          onPress={() => setAiSummary(!aiSummary)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: aiSummary }}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <View style={styles.rowMain}>
+            <Text style={[styles.rowTitle, { color: palette.text }]}>
+              {t('settings.aiSummary')}
+            </Text>
+            <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
+              {t('settings.aiSummaryDetail')}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.switchTrack,
+              {
+                backgroundColor: aiSummary ? palette.accent : palette.surfaceAlt,
+                borderColor: aiSummary ? palette.accent : palette.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.switchKnob,
+                {
+                  backgroundColor: aiSummary ? '#FFFFFF' : palette.textMuted,
+                  transform: [{ translateX: aiSummary ? 20 : 0 }],
+                },
+              ]}
+            />
+          </View>
+        </Pressable>
       </View>
 
-      <Text style={[styles.groupLabel, { color: palette.textMuted }]}>阅读</Text>
+      <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
+        {t('settings.groupAi')}
+      </Text>
       <View
         style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}
       >
         <Row
           palette={palette}
-          title="立即同步全部订阅"
-          detail={refreshing ? '正在抓取…' : `${feeds.length} 个订阅源`}
+          title={t('settings.groupAi')}
+          detail={
+            aiConfig.baseUrl
+              ? `${aiConfig.model || t('settings.aiCurrentFree')} · ${aiConfig.baseUrl}`
+              : t('settings.aiCurrentFree')
+          }
+          onPress={() => setAiVisible(true)}
+        />
+      </View>
+
+      <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
+        {t('settings.groupReading')}
+      </Text>
+      <View
+        style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      >
+        <Row
+          palette={palette}
+          title={t('settings.syncAll')}
+          detail={refreshing ? t('settings.syncing') : `${feeds.length} ${t('settings.feedCount')}`}
           onPress={refreshAll}
           disabled={refreshing}
         />
         <Divider palette={palette} />
-        <Row palette={palette} title="添加订阅源" detail="RSS / Atom" onPress={onAddFeed} />
+        <Row
+          palette={palette}
+          title={t('settings.addFeed')}
+          detail={t('settings.addFeedDetail')}
+          onPress={onAddFeed}
+        />
       </View>
 
-      <Text style={[styles.groupLabel, { color: palette.textMuted }]}>数据</Text>
+      <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
+        {t('settings.groupData')}
+      </Text>
       <View
         style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}
       >
         <Row
           palette={palette}
-          title="导入 OPML"
-          detail="从其他阅读器迁移"
+          title={t('settings.importOpml')}
+          detail={t('settings.importOpmlDetail')}
           onPress={() => setOpmlVisible(true)}
         />
         <Divider palette={palette} />
         <Row
           palette={palette}
-          title="导出 OPML"
-          detail={`${feeds.length} 个订阅源`}
+          title={t('settings.exportOpml')}
+          detail={`${feeds.length} ${t('settings.feedCount')}`}
           onPress={exportOpml}
           disabled={feeds.length === 0}
         />
         <Divider palette={palette} />
         <Row
           palette={palette}
-          title="WebDAV 备份与恢复"
-          detail="手动上传 / 恢复"
+          title={t('settings.webdavBackup')}
+          detail={t('settings.webdavBackupDetail')}
           onPress={() => setWebdavVisible(true)}
         />
         <Divider palette={palette} />
         <Row
           palette={palette}
-          title="恢复示例数据"
-          detail="清空本地缓存"
+          title={t('settings.updateCheck')}
+          detail={`${t('settings.updateVersion')} ${appVersion}`}
+          onPress={runUpdateCheck}
+          disabled={updating}
+        />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
+          title={t('monitoring.title')}
+          detail={t('monitoring.enableDetail')}
+          onPress={() => setMonitoringVisible(true)}
+        />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
+          title={t('remote.title')}
+          detail={t('remote.enableDetail')}
+          onPress={() => setRemoteVisible(true)}
+        />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
+          title={t('settings.resetData')}
+          detail={t('settings.resetDataDetail')}
           onPress={confirmReset}
           danger
         />
       </View>
 
       <View
-        style={[
-          styles.about,
-          { backgroundColor: palette.surfaceAlt, borderColor: palette.border },
-        ]}
+        style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}
       >
-        <Text style={[styles.aboutTitle, { color: palette.text }]}>Drift</Text>
-        <Text style={[styles.aboutText, { color: palette.textMuted }]}>
-          一个本地优先的 RSS 阅读器。订阅、已读与收藏都存在设备上；你添加的订阅源由本机直接抓取与解析，没有中间服务器。
-        </Text>
-        <Text style={[styles.version, { color: palette.textFaint }]}>Version 1.0.0 · Expo + RN</Text>
+        <Row
+          palette={palette}
+          title={t('about.title')}
+          detail={`${t('about.version')} ${appVersion}`}
+          onPress={() => setAboutVisible(true)}
+        />
       </View>
     </ScrollView>
 
       <OpmlModal visible={opmlVisible} onClose={() => setOpmlVisible(false)} />
       <WebDavModal visible={webdavVisible} onClose={() => setWebdavVisible(false)} />
+      <MonitoringModal visible={monitoringVisible} onClose={() => setMonitoringVisible(false)} />
+      <RemoteConfigModal visible={remoteVisible} onClose={() => setRemoteVisible(false)} />
+      <AboutScreen visible={aboutVisible} onClose={() => setAboutVisible(false)} />
+      <AiSettingsScreen visible={aiVisible} onClose={() => setAiVisible(false)} />
     </>
   );
 }
@@ -369,26 +555,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  about: {
-    marginHorizontal: space.xl,
-    marginTop: space.xl,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: space.sm,
-  },
-  aboutTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  aboutText: {
-    fontSize: 12.5,
-    lineHeight: 19,
-  },
-  version: {
-    fontSize: 11,
-    marginTop: space.xs,
   },
 });

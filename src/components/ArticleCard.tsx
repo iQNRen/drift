@@ -5,6 +5,7 @@ import type { Article, Feed } from '../types';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
 import { relativeTime } from '../lib/format';
+import { useI18n } from '../lib/i18n';
 import { FeedAvatar } from './FeedAvatar';
 
 export function ArticleCard({
@@ -19,6 +20,7 @@ export function ArticleCard({
   onToggleStar?: () => void;
 }) {
   const { palette } = useStore();
+  const { t } = useI18n();
   const [imgFailed, setImgFailed] = useState(false);
   const showCover = Boolean(article.cover) && !imgFailed;
 
@@ -37,7 +39,7 @@ export function ArticleCard({
         <View style={styles.meta}>
           <FeedAvatar feed={feed} size={15} />
           <Text numberOfLines={1} style={[styles.source, { color: palette.textMuted }]}>
-            {feed?.title ?? '未知订阅源'}
+            {feed?.title ?? t('articleCard.unknownFeed')}
           </Text>
           <Text style={[styles.dot, { color: palette.textFaint }]}>·</Text>
           <Text style={[styles.time, { color: palette.textFaint }]}>
@@ -67,7 +69,7 @@ export function ArticleCard({
             hitSlop={10}
             onPress={onToggleStar}
             accessibilityRole="button"
-            accessibilityLabel={article.starred ? '取消收藏' : '收藏'}
+            accessibilityLabel={article.starred ? t('timeline.unstar') : t('timeline.star')}
             style={({ pressed }) => [styles.starBtn, { opacity: pressed ? 0.5 : 1 }]}
           >
             <Ionicons

@@ -14,7 +14,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AgentArticleRef, AgentContext } from '../lib/agent';
-import { AGENT_QUICK, AGENT_WELCOME, runAgent } from '../lib/agent';
+import { AGENT_QUICK, runAgent } from '../lib/agent';
+import { useI18n, type I18nKey } from '../lib/i18n';
 import { downloadBackup, loadWebDavConfig, uploadBackup } from '../lib/webdav';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
@@ -23,8 +24,50 @@ type AgentMsg = {
   id: string;
   role: 'user' | 'agent';
   text: string;
+  ts: number;
   articles?: AgentArticleRef[];
 };
+
+// 极简 Web Speech API 类型（仅声明用到的成员，避免引入完整 DOM 类型）
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onresult:
+    | ((event: {
+        resultIndex: number;
+        results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
+      }) => void)
+    | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+};
+
+declare global {
+  interface Window {
+    SpeechRecognition?: new () => SpeechRecognitionLike;
+    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+  }
+}
+
+const QUICK_ICONS: Partial<Record<I18nKey, keyof typeof Ionicons.glyphMap>> = {
+  'agent.quickOverview': 'mail-unread-outline',
+  'agent.quickSummarize3': 'sparkles-outline',
+  'agent.quickSearch': 'search-outline',
+  'agent.quickAddSspai': 'add-circle-outline',
+  'agent.quickBackup': 'cloud-upload-outline',
+};
+
+const CAPABILITIES: I18nKey[] = [
+  'agent.capUnread',
+  'agent.capSearch',
+  'agent.capSummarize',
+  'agent.capAdd',
+  'agent.capBackup',
+];
 
 export function AgentScreen({
   visible,
@@ -44,17 +87,23 @@ export function AgentScreen({
     refreshAll,
     getSnapshot,
     applyBackup,
+    showToast,
   } = useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<AgentMsg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const recogRef = useRef<SpeechRecognitionLike | null>(null);
 
   useEffect(() => {
     if (!visible) return;
     setMessages((prev) =>
-      prev.length > 0 ? prev : [{ id: 'welcome', role: 'agent', text: AGENT_WELCOME }]
+      prev.length > 0
+        ? prev
+        : [{ id: 'welcome', role: 'agent', text: t('agent.welcomeText'), ts: Date.now() }]
     );
   }, [visible]);
 
@@ -63,6 +112,18 @@ export function AgentScreen({
     const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
     return () => clearTimeout(timer);
   }, [visible, messages.length, busy]);
+
+  // 关闭时停掉语音识别
+  useEffect(() => {
+    if (!visible) {
+      try {
+        recogRef.current?.stop();
+      } catch {
+        // noop
+      }
+      setListening(false);
+    }
+  }, [visible]);
 
   const ctx: AgentContext = {
     articles,
@@ -73,20 +134,20 @@ export function AgentScreen({
     backup: async () => {
       const config = await loadWebDavConfig();
       if (!config.baseUrl || !config.username) {
-        throw new Error('还没配置 WebDAV。到 设置 → WebDAV 备份与恢复 里点「坚果云」，填账号和应用密码。');
+        throw new Error(t('agent.webdavNeedConfig'));
       }
       const snapshot = getSnapshot();
       await uploadBackup(config, snapshot);
-      return `已上传 ${snapshot.feeds.length} 个订阅源、${snapshot.articles.length} 篇文章到 WebDAV。`;
+      return t('agent.webdavUploaded', { feeds: snapshot.feeds.length, articles: snapshot.articles.length });
     },
     restore: async () => {
       const config = await loadWebDavConfig();
       if (!config.baseUrl || !config.username) {
-        throw new Error('还没配置 WebDAV。先到设置里填好坚果云地址和账号。');
+        throw new Error(t('agent.webdavNeedConfigShort'));
       }
       const payload = await downloadBackup(config);
       applyBackup(payload);
-      return `已从云端恢复 ${payload.feeds.length} 个订阅源、${payload.articles.length} 篇文章。`;
+      return t('agent.webdavRestored', { feeds: payload.feeds.length, articles: payload.articles.length });
     },
   };
 
@@ -95,20 +156,72 @@ export function AgentScreen({
     if (!content || busy) return;
     setInput('');
     const stamp = Date.now();
-    setMessages((prev) => [...prev, { id: `u${stamp}`, role: 'user', text: content }]);
+    setMessages((prev) => [...prev, { id: `u${stamp}`, role: 'user', text: content, ts: stamp }]);
     setBusy(true);
     try {
       const reply = await runAgent(content, ctx);
-      setMessages((prev) => [...prev, { id: `a${stamp}`, role: 'agent', ...reply }]);
+      setMessages((prev) => [
+        ...prev,
+        { id: `a${stamp}`, role: 'agent', ts: Date.now(), ...reply },
+      ]);
     } catch {
       setMessages((prev) => [
         ...prev,
-        { id: `e${stamp}`, role: 'agent', text: '助手出错了，稍后再试。' },
+        { id: `e${stamp}`, role: 'agent', ts: Date.now(), text: t('agent.error') },
       ]);
     } finally {
       setBusy(false);
     }
   };
+
+  const startListening = () => {
+    if (Platform.OS !== 'web') {
+      showToast(t('agent.micWebOnly'));
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      showToast(t('agent.micUnsupported'));
+      return;
+    }
+    try {
+      const recog = new SR();
+      recog.lang = 'zh-CN';
+      recog.interimResults = true;
+      recog.continuous = false;
+      recog.onresult = (event) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          if (event.results[i].isFinal) transcript += event.results[i][0].transcript;
+        }
+        if (transcript) setInput((prev) => (prev ? `${prev}${transcript}` : transcript));
+      };
+      recog.onerror = (event) => {
+        setListening(false);
+        showToast(
+          event.error === 'not-allowed' ? t('agent.micDenied') : t('agent.micError')
+        );
+      };
+      recog.onend = () => setListening(false);
+      recogRef.current = recog;
+      setListening(true);
+      recog.start();
+    } catch {
+      setListening(false);
+      showToast(t('agent.micStartFail'));
+    }
+  };
+
+  const stopListening = () => {
+    try {
+      recogRef.current?.stop();
+    } catch {
+      // noop
+    }
+    setListening(false);
+  };
+
+  const onlyWelcome = messages.length <= 1;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -132,12 +245,18 @@ export function AgentScreen({
             <View style={styles.header}>
               <View style={styles.headerLeft}>
                 <View style={[styles.mark, { backgroundColor: palette.accentSoft }]}>
-                  <Ionicons name="sparkles" size={14} color={palette.accent} />
+                  <Ionicons name="sparkles" size={16} color={palette.accent} />
                 </View>
                 <View>
-                  <Text style={[styles.title, { color: palette.text }]}>Drift 助手</Text>
+                  <View style={styles.titleRow}>
+                    <Text style={[styles.title, { color: palette.text }]}>{t('agent.title')}</Text>
+                    <View style={[styles.statusDot, { backgroundColor: '#2FB344' }]} />
+                    <Text style={{ color: '#2FB344', fontSize: 10.5, fontWeight: '700' }}>
+                      {t('agent.online')}
+                    </Text>
+                  </View>
                   <Text style={{ color: palette.textMuted, fontSize: 10.5 }}>
-                    本地工具型 Agent
+                    {t('agent.subtitle')}
                   </Text>
                 </View>
               </View>
@@ -160,17 +279,21 @@ export function AgentScreen({
             <ScrollView
               ref={scrollRef}
               style={styles.messages}
-              contentContainerStyle={{ padding: space.lg, gap: 10 }}
+              contentContainerStyle={{ padding: space.lg, gap: 12 }}
               keyboardShouldPersistTaps="handled"
             >
-              {messages.map((message) => (
-                <Bubble
-                  key={message.id}
-                  message={message}
-                  palette={palette}
-                  onOpenArticle={onOpenArticle}
-                />
-              ))}
+              {onlyWelcome ? (
+                <WelcomeCard palette={palette} />
+              ) : (
+                messages.map((message) => (
+                  <Bubble
+                    key={message.id}
+                    message={message}
+                    palette={palette}
+                    onOpenArticle={onOpenArticle}
+                  />
+                ))
+              )}
               {busy ? (
                 <View
                   style={[
@@ -179,7 +302,9 @@ export function AgentScreen({
                   ]}
                 >
                   <ActivityIndicator size="small" color={palette.accent} />
-                  <Text style={{ color: palette.textMuted, fontSize: 12 }}>正在处理…</Text>
+                  <Text style={{ color: palette.textMuted, fontSize: 12 }}>
+                    {t('agent.thinking')}
+                  </Text>
                 </View>
               ) : null}
             </ScrollView>
@@ -194,7 +319,7 @@ export function AgentScreen({
               {AGENT_QUICK.map((item) => (
                 <Pressable
                   key={item}
-                  onPress={() => send(item)}
+                  onPress={() => send(t(item))}
                   style={({ pressed }) => [
                     styles.quickChip,
                     {
@@ -204,7 +329,8 @@ export function AgentScreen({
                     },
                   ]}
                 >
-                  <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>{item}</Text>
+                  <Ionicons name={QUICK_ICONS[item] ?? 'flash-outline'} size={12} color={palette.accent} />
+                  <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>{t(item)}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -212,13 +338,35 @@ export function AgentScreen({
             <View
               style={[
                 styles.inputBar,
-                { backgroundColor: palette.surface, borderColor: palette.border },
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: listening ? palette.accent : palette.border,
+                },
               ]}
             >
+              <Pressable
+                onPress={listening ? stopListening : startListening}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={listening ? t('agent.micStopLabel') : t('agent.micLabel')}
+                style={({ pressed }) => [
+                  styles.micButton,
+                  {
+                    backgroundColor: listening ? palette.accentSoft : 'transparent',
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={listening ? 'mic' : 'mic-outline'}
+                  size={18}
+                  color={listening ? palette.accent : palette.textMuted}
+                />
+              </Pressable>
               <TextInput
                 value={input}
                 onChangeText={setInput}
-                placeholder="问点什么，或直接发 RSS 地址"
+                placeholder={listening ? t('agent.placeholderListening') : t('agent.placeholder')}
                 placeholderTextColor={palette.textFaint}
                 style={[styles.input, { color: palette.text }]}
                 returnKeyType="send"
@@ -241,12 +389,49 @@ export function AgentScreen({
             </View>
 
             <Text style={[styles.footnote, { color: palette.textFaint }]}>
-              只操作 Drift 内部数据，不会像 Mika 那样通过无障碍控制其他 App
+              {listening ? t('agent.footnoteListening') : t('agent.footnote')}
             </Text>
           </Pressable>
         </Pressable>
       </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+function WelcomeCard({ palette }: { palette: ReturnType<typeof useStore>['palette'] }) {
+  const { t } = useI18n();
+  return (
+    <View style={styles.welcomeWrap}>
+      <View
+        style={[
+          styles.welcomeCard,
+          { backgroundColor: palette.surface, borderColor: palette.border },
+        ]}
+      >
+        <View style={[styles.welcomeMark, { backgroundColor: palette.accentSoft }]}>
+          <Ionicons name="sparkles" size={26} color={palette.accent} />
+        </View>
+        <Text style={[styles.welcomeTitle, { color: palette.text }]}>
+          {t('agent.welcomeTitle')}
+        </Text>
+        <Text style={[styles.welcomeSub, { color: palette.textMuted }]}>
+          {t('agent.welcomeSub')}
+        </Text>
+        <View style={styles.capRow}>
+          {CAPABILITIES.map((item) => (
+            <View
+              key={item}
+              style={[styles.capChip, { backgroundColor: palette.surfaceAlt }]}
+            >
+              <Text style={{ color: palette.textMuted, fontSize: 11 }}>{t(item)}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+      <Text style={[styles.hint, { color: palette.textFaint }]}>
+        {t('agent.hint')}
+      </Text>
+    </View>
   );
 }
 
@@ -260,34 +445,57 @@ function Bubble({
   onOpenArticle: (id: string) => void;
 }) {
   const isUser = message.role === 'user';
+  const time = new Date(message.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   return (
     <View
       style={{
         alignSelf: isUser ? 'flex-end' : 'flex-start',
-        maxWidth: '90%',
-        gap: 6,
+        maxWidth: '86%',
+        gap: 5,
       }}
     >
       <View
         style={[
-          styles.bubble,
-          {
-            backgroundColor: isUser ? palette.accent : palette.surface,
-            borderBottomRightRadius: isUser ? 5 : radius.lg,
-            borderBottomLeftRadius: isUser ? radius.lg : 5,
-          },
+          styles.bubbleRow,
+          { flexDirection: isUser ? 'row-reverse' : 'row' },
         ]}
       >
-        <Text
-          style={{
-            color: isUser ? palette.accentText : palette.text,
-            fontSize: 13,
-            lineHeight: 20,
-          }}
+        {!isUser ? (
+          <View style={[styles.bubbleAvatar, { backgroundColor: palette.accentSoft }]}>
+            <Ionicons name="sparkles" size={12} color={palette.accent} />
+          </View>
+        ) : null}
+        <View
+          style={[
+            styles.bubble,
+            {
+              backgroundColor: isUser ? palette.accent : palette.surface,
+              borderColor: isUser ? palette.accent : palette.border,
+              borderBottomRightRadius: isUser ? 5 : radius.lg,
+              borderBottomLeftRadius: isUser ? radius.lg : 5,
+            },
+          ]}
         >
-          {message.text}
-        </Text>
+          <Text
+            style={{
+              color: isUser ? palette.accentText : palette.text,
+              fontSize: 13,
+              lineHeight: 20,
+            }}
+          >
+            {message.text}
+          </Text>
+        </View>
       </View>
+
+      <Text
+        style={[
+          styles.timeLabel,
+          { color: palette.textFaint, textAlign: isUser ? 'right' : 'left' },
+        ]}
+      >
+        {time}
+      </Text>
 
       {message.articles?.length ? (
         <View style={[styles.articleList, { backgroundColor: palette.surface }]}>
@@ -356,10 +564,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 9,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   mark: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -367,6 +580,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: -0.3,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   closeButton: {
     width: 32,
@@ -379,10 +597,75 @@ const styles = StyleSheet.create({
   messages: {
     flex: 1,
   },
+  welcomeWrap: {
+    paddingTop: space.xl,
+    gap: space.lg,
+  },
+  welcomeCard: {
+    alignItems: 'center',
+    gap: space.sm,
+    paddingVertical: space.xl,
+    paddingHorizontal: space.xl,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  welcomeMark: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
+  welcomeTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+  },
+  welcomeSub: {
+    fontSize: 12.5,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  capRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: space.sm,
+    marginTop: space.xs,
+  },
+  capChip: {
+    paddingHorizontal: 10,
+    height: 26,
+    borderRadius: radius.pill,
+    justifyContent: 'center',
+  },
+  hint: {
+    textAlign: 'center',
+    fontSize: 11,
+  },
+  bubbleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 7,
+  },
+  bubbleAvatar: {
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
   bubble: {
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  timeLabel: {
+    fontSize: 9.5,
+    paddingHorizontal: 2,
   },
   busyBubble: {
     flexDirection: 'row',
@@ -417,6 +700,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   quickChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     height: 28,
     justifyContent: 'center',
     paddingHorizontal: 11,
@@ -428,11 +714,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     marginHorizontal: space.lg,
-    paddingLeft: space.md,
+    paddingLeft: space.sm,
     paddingRight: 4,
     height: 46,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  micButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   input: {
     flex: 1,

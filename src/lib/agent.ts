@@ -1,5 +1,7 @@
 import type { Article, Feed } from '../types';
+import { agentReply } from './ai';
 import { relativeTime } from './format';
+import { t, type I18nKey } from './i18n';
 import { extractKeyPoints } from './summarize';
 
 export type AgentArticleRef = {
@@ -41,24 +43,13 @@ const ALIASES: { keys: string[]; url: string; label: string }[] = [
   { keys: ['v2ex'], url: 'https://www.v2ex.com/index.xml', label: 'V2EX' },
 ];
 
-export const AGENT_WELCOME = `我是 Drift 助手。
-
-可以帮你查未读、搜索文章、总结要点、添加订阅，或者把数据备份到坚果云。所有操作只发生在 Drift 里面。`;
-
-export const AGENT_HELP = `我能做这些：
-· 未读概览 —— 还剩多少、最近更新
-· 搜索 苹果 —— 按标题、摘要、作者搜
-· 总结 —— 当前最新一篇的要点
-· 添加 少数派 / 发我 RSS 地址
-· 备份到坚果云 / 从云端恢复
-· 全部标为已读`;
-
-export const AGENT_QUICK = [
-  '未读概览',
-  '总结最新 3 篇',
-  '搜索 AI',
-  '添加 少数派',
-  '备份到坚果云',
+// 欢迎语与兜底帮助直接取 i18n；快捷指令用 key，由界面渲染时 t() 翻译
+export const AGENT_QUICK: I18nKey[] = [
+  'agent.quickOverview',
+  'agent.quickSummarize3',
+  'agent.quickSearch',
+  'agent.quickAddSspai',
+  'agent.quickBackup',
 ];
 
 function feedTitleOf(ctx: AgentContext, id: string): string {
@@ -153,11 +144,22 @@ function summarize(ctx: AgentContext, input: string): AgentReply {
 
 export async function runAgent(input: string, ctx: AgentContext): Promise<AgentReply> {
   const text = input.trim();
-  if (!text) return { text: AGENT_HELP };
+  if (!text) return { text: t('agent.helpText') };
   const lower = text.toLowerCase();
 
+  // 自由提问兜底：交给 AI（配置了第三方服务或内置免费端点），失败回退帮助
+  const aiFallback = async (): Promise<AgentReply> => {
+    try {
+      const answer = await agentReply(text, contextSummary(ctx));
+      if (answer.trim()) return { text: answer };
+    } catch {
+      // 落到帮助
+    }
+    return { text: t('agent.helpText') };
+  };
+
   if (/(帮助|你能做什么|怎么用|help)/.test(lower)) {
-    return { text: AGENT_HELP };
+    return { text: t('agent.helpText') };
   }
 
   if (/(备份|坚果云|webdav|上传)/.test(lower)) {
@@ -231,8 +233,19 @@ export async function runAgent(input: string, ctx: AgentContext): Promise<AgentR
         articles: hits.map((article) => toRef(ctx, article)),
       };
     }
-    return { text: `没有找到与「${query}」相关的文章。可以换个关键词，或者先同步一次。` };
+    return aiFallback();
   }
 
-  return { text: AGENT_HELP };
+  return aiFallback();
+}
+
+/** 生成当前 Drift 状态摘要，供 AI 自由提问时作为上下文 */
+function contextSummary(ctx: AgentContext): string {
+  const unread = ctx.articles.filter((article) => !article.read);
+  const latest = ctx.articles
+    .slice(0, 5)
+    .map((article) => `《${article.title}》· ${feedTitleOf(ctx, article.feedId)}`);
+  const lines = [`订阅源 ${ctx.feeds.length} 个，未读 ${unread.length} 篇。`];
+  if (latest.length > 0) lines.push(`最近文章：\n${latest.join('\n')}`);
+  return lines.join('\n');
 }

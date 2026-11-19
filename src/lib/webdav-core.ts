@@ -1,4 +1,4 @@
-import type { Article, Category, Feed, Note, ReaderFont } from '../types';
+import type { AiConfig, Article, Category, Feed, Note, ReaderFont } from '../types';
 
 export type WebDavConfig = {
   baseUrl: string;
@@ -18,6 +18,9 @@ export type BackupPayload = {
   readerFont: ReaderFont;
   categories?: Category[];
   notes?: Note[];
+  autoHideTabBar?: boolean;
+  aiSummary?: boolean;
+  aiConfig?: AiConfig;
   deletedFeedUrls: string[];
 };
 
@@ -172,6 +175,9 @@ export function mergeBackup(local: BackupPayload, remote: BackupPayload): Backup
       (category, index, all) =>
         category && typeof category.id === 'string' && all.findIndex((c) => c.id === category.id) === index
     ),
+    autoHideTabBar: local.autoHideTabBar ?? remote.autoHideTabBar,
+    aiSummary: local.aiSummary ?? remote.aiSummary,
+    aiConfig: local.aiConfig ?? remote.aiConfig,
     deletedFeedUrls: [...tombstones],
   };
 }

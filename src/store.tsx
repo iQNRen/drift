@@ -9,12 +9,17 @@ import React, {
 } from 'react';
 import { useColorScheme } from 'react-native';
 import { DEFAULT_CATEGORIES, seedArticles, seedFeeds } from './data/seed';
+import { configureAI } from './lib/ai';
+import { t } from './lib/i18n';
 import { fetchFeed, hostOf, normalizeFeedUrl } from './lib/rss';
 import { parseOpml } from './lib/opml';
 import { loadState, saveState } from './lib/storage';
 import type { BackupPayload } from './lib/webdav-core';
+import type { RemoteConfig } from './lib/remoteConfig';
 import { darkPalette, FEED_COLORS, lightPalette, type Palette, type ThemeMode } from './theme';
-import type { AppState, Article, Category, Feed, Note, ReaderFont } from './types';
+import type { AiConfig, AppState, Article, Category, Feed, Note, ReaderFont } from './types';
+
+const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
 
 function feedUrlKey(url: string): string {
   return url.trim().replace(/\/+$/, '').toLowerCase();
@@ -27,14 +32,19 @@ type StoreValue = {
   categories: Category[];
   notes: Note[];
   autoHideTabBar: boolean;
+  aiSummary: boolean;
+  aiConfig: AiConfig;
   themeMode: ThemeMode;
   readerFont: ReaderFont;
   palette: Palette;
   isDark: boolean;
+  remoteBrand: { name?: string; tagline?: string } | null;
+  remoteFeatures: { showAgent?: boolean } | null;
+  applyRemoteConfig: (cfg: RemoteConfig | null) => void;
   refreshing: boolean;
   lastRefreshAt: number | null;
   toast: { id: number; message: string } | null;
-  addFeed: (url: string) => Promise<void>;
+  addFeed: (url: string, categoryId?: string | null) => Promise<void>;
   importOpml: (xml: string) => { added: number; skipped: number };
   applyBackup: (payload: BackupPayload) => void;
   getSnapshot: () => BackupPayload;
@@ -46,6 +56,8 @@ type StoreValue = {
   addNote: (text: string, article: Article, feedTitle: string) => void;
   removeNote: (id: string) => void;
   setAutoHideTabBar: (value: boolean) => void;
+  setAiSummary: (value: boolean) => void;
+  setAiConfig: (config: AiConfig) => void;
   refreshAll: () => Promise<void>;
   toggleRead: (id: string) => void;
   toggleStar: (id: string) => void;
@@ -70,6 +82,8 @@ function initialState(): AppState {
     categories: [...DEFAULT_CATEGORIES],
     notes: [],
     autoHideTabBar: true,
+    aiSummary: false,
+    aiConfig: EMPTY_AI,
     categoriesSeeded: true,
   };
 }
@@ -80,6 +94,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
+  // 服务器驱动 UI（运行时远程配置）：主题覆盖 + 品牌 + 功能开关
+  const [themeOverrides, setThemeOverrides] = useState<Partial<Palette>>({});
+  const [remoteBrand, setRemoteBrand] = useState<{ name?: string; tagline?: string } | null>(null);
+  const [remoteFeatures, setRemoteFeatures] = useState<{ showAgent?: boolean } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef(state);
   useEffect(() => {
@@ -114,6 +132,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           categories: needsSeed ? [...DEFAULT_CATEGORIES] : (stored.categories ?? []),
           notes: stored.notes ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
+          aiSummary: stored.aiSummary ?? false,
+          aiConfig: stored.aiConfig ?? EMPTY_AI,
           // 标记为已评估：之后用户删光分类也不会再次播种
           categoriesSeeded: true,
           ...(needsSeed
@@ -139,8 +159,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     saveState(state);
   }, [ready, state]);
 
+  // 第三方 AI 配置变化时同步给 ai 模块，后续请求走用户配置的端点
+  useEffect(() => {
+    configureAI(state.aiConfig ?? null);
+  }, [state.aiConfig]);
+
   const isDark = state.themeMode === 'system' ? scheme === 'dark' : state.themeMode === 'dark';
-  const palette = isDark ? darkPalette : lightPalette;
+  const basePalette = isDark ? darkPalette : lightPalette;
+  const palette =
+    Object.keys(themeOverrides).length > 0
+      ? { ...basePalette, ...themeOverrides }
+      : basePalette;
 
   const refreshAll = useCallback(async () => {
     if (refreshingRef.current) return;
@@ -151,7 +180,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (current.feeds.length === 0) {
       refreshingRef.current = false;
       setRefreshing(false);
-      showToast('还没有订阅源，先添加一个 RSS 地址');
+      showToast(t('store.noFeedsToast'));
       return;
     }
 
@@ -173,7 +202,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             return {
               feed,
               parsed: null,
-              error: err instanceof Error ? err.message : '抓取失败',
+              error: err instanceof Error ? err.message : t('store.fetchFail'),
             };
           }
         })
@@ -214,7 +243,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const hit = byId.get(feed.id);
         if (!hit) return feed;
         if (!hit.parsed) {
-          return { ...feed, error: hit.error ?? '抓取失败' };
+          return { ...feed, error: hit.error ?? t('store.fetchFail') };
         }
         return {
           ...feed,
@@ -238,28 +267,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (failed > 0) {
       showToast(
         incoming.length > 0
-          ? `${failed} 个源同步失败，其余新增 ${incoming.length} 篇`
-          : `${failed} 个源同步失败，请检查网络或源地址`
+          ? t('store.syncFailSome', { failed, incoming: incoming.length })
+          : t('store.syncFailAll', { failed })
       );
     } else if (incoming.length > 0) {
-      showToast(`同步完成 · 新增 ${incoming.length} 篇文章`);
+      showToast(t('store.syncDone', { n: incoming.length }));
     } else {
-      showToast('已是最新内容');
+      showToast(t('store.upToDate'));
     }
 
     refreshingRef.current = false;
     setRefreshing(false);
   }, [showToast]);
 
-  const addFeed = useCallback(async (input: string) => {
+  const addFeed = useCallback(async (input: string, categoryId?: string | null) => {
     const url = normalizeFeedUrl(input);
     if (!/^https?:\/\/.+/i.test(url)) {
-      throw new Error('请输入完整的 RSS 地址，例如 https://sspai.com/feed');
+      throw new Error(t('store.invalidUrl'));
     }
     const exists = stateRef.current.feeds.some(
       (f) => f.url.replace(/\/$/, '').toLowerCase() === url.replace(/\/$/, '').toLowerCase()
     );
-    if (exists) throw new Error('这个订阅源已经在列表里了');
+    if (exists) throw new Error(t('store.duplicateFeed'));
 
     const parsed = await fetchFeed(url);
     const feed: Feed = {
@@ -272,6 +301,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addedAt: Date.now(),
       lastFetchedAt: Date.now(),
       error: null,
+      categoryId: categoryId ?? null,
     };
     const newArticles: Article[] = parsed.items.map((item) => ({
       id: item.id,
@@ -438,6 +468,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       themeMode: payload.themeMode ?? prev.themeMode,
       readerFont: payload.readerFont ?? prev.readerFont,
       categories: Array.isArray(payload.categories) ? payload.categories : prev.categories ?? [],
+      autoHideTabBar: payload.autoHideTabBar ?? prev.autoHideTabBar ?? true,
+      aiSummary: payload.aiSummary ?? prev.aiSummary ?? false,
+      aiConfig: payload.aiConfig ?? prev.aiConfig ?? EMPTY_AI,
       notes,
       deletedFeedUrls: Array.isArray(payload.deletedFeedUrls)
         ? payload.deletedFeedUrls
@@ -458,6 +491,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       readerFont: current.readerFont,
       categories: current.categories ?? [],
       notes: current.notes ?? [],
+      autoHideTabBar: current.autoHideTabBar ?? true,
+      aiSummary: current.aiSummary ?? false,
+      aiConfig: current.aiConfig ?? EMPTY_AI,
       deletedFeedUrls: current.deletedFeedUrls,
     };
   }, []);
@@ -491,6 +527,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, readerFont: font }));
   }, []);
 
+  const applyRemoteConfig = useCallback((cfg: RemoteConfig | null) => {
+    setThemeOverrides(cfg?.palette ?? {});
+    setRemoteBrand(cfg?.brand ?? null);
+    setRemoteFeatures(cfg?.features ?? null);
+  }, []);
+
   const addNote = useCallback((text: string, article: Article, feedTitle: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
@@ -516,6 +558,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, autoHideTabBar: value }));
   }, []);
 
+  const setAiSummary = useCallback((value: boolean) => {
+    setState((prev) => ({ ...prev, aiSummary: value }));
+  }, []);
+
+  const setAiConfig = useCallback((config: AiConfig) => {
+    setState((prev) => ({ ...prev, aiConfig: config }));
+  }, []);
+
   const resetLocal = useCallback(async () => {
     const fresh = initialState();
     setState(fresh);
@@ -530,10 +580,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       categories: state.categories ?? [],
       notes: state.notes ?? [],
       autoHideTabBar: state.autoHideTabBar ?? true,
+      aiSummary: state.aiSummary ?? false,
+      aiConfig: state.aiConfig ?? EMPTY_AI,
       themeMode: state.themeMode,
       readerFont: state.readerFont,
       palette,
       isDark,
+      remoteBrand,
+      remoteFeatures,
+      applyRemoteConfig,
       refreshing,
       lastRefreshAt: state.lastRefreshAt,
       toast,
@@ -549,6 +604,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addNote,
       removeNote,
       setAutoHideTabBar,
+      setAiSummary,
+      setAiConfig,
       refreshAll,
       toggleRead,
       toggleStar,
@@ -565,14 +622,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.categories,
       state.notes,
       state.autoHideTabBar,
+      state.aiSummary,
+      state.aiConfig,
       state.themeMode,
       addNote,
       removeNote,
       setAutoHideTabBar,
+      setAiSummary,
+      setAiConfig,
       state.readerFont,
       state.lastRefreshAt,
       palette,
       isDark,
+      remoteBrand,
+      remoteFeatures,
+      applyRemoteConfig,
       refreshing,
       toast,
       addFeed,

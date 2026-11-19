@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '../lib/i18n';
 import { useStore } from '../store';
 import { noFocusRing, radius, space, typeScale } from '../theme';
 import {
@@ -30,6 +31,7 @@ type BusyKind = 'test' | 'upload' | 'restore' | null;
 
 export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { palette, getSnapshot, applyBackup, showToast } = useStore();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [config, setConfig] = useState<WebDavConfig>(DEFAULT_WEBDAV);
   const [busy, setBusy] = useState<BusyKind>(null);
@@ -68,24 +70,24 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
 
       if (kind === 'test') {
         await testConnection(normalized);
-        setStatus('连接成功，账号可用');
+        setStatus(t('webdav.testOk'));
         return;
       }
 
       if (kind === 'upload') {
         const snapshot = getSnapshot();
         await uploadBackup(normalized, snapshot);
-        setStatus(`已上传 · ${snapshot.feeds.length} 个源 / ${snapshot.articles.length} 篇文章`);
-        showToast('已备份到 WebDAV');
+        setStatus(t('webdav.uploaded', { feeds: snapshot.feeds.length, articles: snapshot.articles.length }));
+        showToast(t('webdav.uploadedToast'));
         return;
       }
 
       const payload = await downloadBackup(normalized);
       applyBackup(payload);
-      setStatus(`已恢复 · ${payload.feeds.length} 个源 / ${payload.articles.length} 篇文章`);
-      showToast('已从 WebDAV 恢复备份');
+      setStatus(t('webdav.restored', { feeds: payload.feeds.length, articles: payload.articles.length }));
+      showToast(t('webdav.restoredToast'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : '操作失败');
+      setError(err instanceof Error ? err.message : t('webdav.operateFail'));
     } finally {
       setBusy(null);
     }
@@ -97,11 +99,11 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
       return;
     }
     Alert.alert(
-      '从云端恢复',
-      '会用 WebDAV 上的备份覆盖本机当前订阅、已读与收藏，确定继续？',
+      t('webdav.restoreTitle'),
+      t('webdav.restoreMessage'),
       [
-        { text: '取消', style: 'cancel' },
-        { text: '覆盖恢复', style: 'destructive', onPress: () => run('restore') },
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('webdav.overwriteRestore'), style: 'destructive', onPress: () => run('restore') },
       ]
     );
   };
@@ -119,14 +121,12 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
           >
             <View style={[styles.handle, { backgroundColor: palette.border }]} />
             <View style={styles.titleRow}>
-              <Text style={[styles.title, { color: palette.text }]}>WebDAV 备份</Text>
+              <Text style={[styles.title, { color: palette.text }]}>{t('webdav.title')}</Text>
               <Pressable onPress={busy ? undefined : onClose} hitSlop={10}>
-                <Text style={{ color: palette.textMuted, fontSize: 13, fontWeight: '600' }}>关闭</Text>
+                <Text style={{ color: palette.textMuted, fontSize: 13, fontWeight: '600' }}>{t('common.close')}</Text>
               </Pressable>
             </View>
-            <Text style={[styles.hint, { color: palette.textMuted }]}>
-              备份订阅源、已读、收藏、外观与字号，凭证只保存在本机。坚果云请使用「应用密码」，不要填登录密码。
-            </Text>
+            <Text style={[styles.hint, { color: palette.textMuted }]}>{t('webdav.hint')}</Text>
 
             <ScrollView
               style={{ maxHeight: 430 }}
@@ -141,7 +141,7 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
                 <Text
                   style={{ color: palette.textMuted, fontSize: 10.5, fontWeight: '700' }}
                 >
-                  快速填
+                  {t('webdav.quickFill')}
                 </Text>
                 <Pressable
                   onPress={() => {
@@ -152,7 +152,7 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
                     };
                     setConfig(next);
                     saveWebDavConfig(next);
-                    setStatus('已填入坚果云地址，请补用户名和应用密码');
+                    setStatus(t('webdav.nutstoreFilled'));
                     setError(null);
                   }}
                   style={({ pressed }) => [
@@ -162,7 +162,7 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
                 >
                   <View style={[styles.presetDot, { backgroundColor: '#2FB344' }]} />
                   <Text style={{ color: palette.text, fontSize: 11.5, fontWeight: '600' }}>
-                    坚果云
+                    {t('webdav.nutstore')}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -179,13 +179,13 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
                   ]}
                 >
                   <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
-                    自定义
+                    {t('webdav.custom')}
                   </Text>
                 </Pressable>
               </View>
 
               <Field
-                label="服务器地址"
+                label={t('webdav.serverUrl')}
                 value={config.baseUrl}
                 onChangeText={(text) => update('baseUrl', text)}
                 placeholder="https://dav.jianguoyun.com/dav/"
@@ -193,22 +193,22 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
                 keyboardType="url"
               />
               <Field
-                label="用户名"
+                label={t('webdav.username')}
                 value={config.username}
                 onChangeText={(text) => update('username', text)}
                 placeholder="you@example.com"
                 palette={palette}
               />
               <Field
-                label="密码"
+                label={t('webdav.password')}
                 value={config.password}
                 onChangeText={(text) => update('password', text)}
-                placeholder="应用专用密码"
+                placeholder={t('webdav.appPasswordPlaceholder')}
                 palette={palette}
                 secureTextEntry
               />
               <Field
-                label="备份路径"
+                label={t('webdav.backupPath')}
                 value={config.path}
                 onChangeText={(text) => update('path', text)}
                 placeholder="drift/backup.json"
@@ -225,10 +225,10 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
               >
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '600' }}>
-                    自动同步
+                    {t('webdav.autoSync')}
                   </Text>
                   <Text style={{ color: palette.textMuted, fontSize: 11.5, marginTop: 2 }}>
-                    启动与回到前台时，自动合并云端和本机
+                    {t('webdav.autoSyncDetail')}
                   </Text>
                 </View>
                 <View
@@ -276,7 +276,7 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
                     <ActivityIndicator size="small" color={palette.accent} />
                   ) : (
                     <Text style={{ color: palette.text, fontSize: 12.5, fontWeight: '700' }}>
-                      测试连接
+                      {t('webdav.test')}
                     </Text>
                   )}
                 </Pressable>
@@ -292,7 +292,7 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
                     <ActivityIndicator size="small" color={palette.accentText} />
                   ) : (
                     <Text style={{ color: palette.accentText, fontSize: 12.5, fontWeight: '700' }}>
-                      上传备份
+                      {t('webdav.upload')}
                     </Text>
                   )}
                 </Pressable>
@@ -308,14 +308,14 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
                     <ActivityIndicator size="small" color={palette.danger} />
                   ) : (
                     <Text style={{ color: palette.danger, fontSize: 12.5, fontWeight: '700' }}>
-                      从云端恢复
+                      {t('webdav.restore')}
                     </Text>
                   )}
                 </Pressable>
               </View>
 
               <Text style={[styles.footnote, { color: palette.textFaint }]}>
-                坚果云、Nextcloud、群晖等支持 WebDAV 的服务都可以使用；备份文件是一个 JSON。
+                {t('webdav.footnote')}
               </Text>
             </ScrollView>
           </Pressable>
