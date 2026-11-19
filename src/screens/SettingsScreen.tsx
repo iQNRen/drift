@@ -13,6 +13,7 @@ import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OpmlModal } from '../components/OpmlModal';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { Switch } from '../components/Switch';
 import { WebDavModal } from '../components/WebDavModal';
 import { MonitoringModal } from '../components/MonitoringModal';
 import { RemoteConfigModal } from '../components/RemoteConfigModal';
@@ -273,25 +274,7 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
               {t('settings.autoHideTabBarDetail')}
             </Text>
           </View>
-          <View
-            style={[
-              styles.switchTrack,
-              {
-                backgroundColor: autoHideTabBar ? palette.accent : palette.surfaceAlt,
-                borderColor: autoHideTabBar ? palette.accent : palette.border,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.switchKnob,
-                {
-                  backgroundColor: autoHideTabBar ? '#FFFFFF' : palette.textMuted,
-                  transform: [{ translateX: autoHideTabBar ? 20 : 0 }],
-                },
-              ]}
-            />
-          </View>
+          <Switch value={autoHideTabBar} onValueChange={setAutoHideTabBar} palette={palette} />
         </Pressable>
         <Divider palette={palette} />
         <Pressable
@@ -308,25 +291,7 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
               {t('settings.aiSummaryDetail')}
             </Text>
           </View>
-          <View
-            style={[
-              styles.switchTrack,
-              {
-                backgroundColor: aiSummary ? palette.accent : palette.surfaceAlt,
-                borderColor: aiSummary ? palette.accent : palette.border,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.switchKnob,
-                {
-                  backgroundColor: aiSummary ? '#FFFFFF' : palette.textMuted,
-                  transform: [{ translateX: aiSummary ? 20 : 0 }],
-                },
-              ]}
-            />
-          </View>
+          <Switch value={aiSummary} onValueChange={setAiSummary} palette={palette} />
         </Pressable>
       </View>
 
@@ -529,19 +494,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  switchTrack: {
-    width: 46,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  switchKnob: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
   },
   row: {
     flexDirection: 'row',

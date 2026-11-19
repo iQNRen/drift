@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../store';
+import { Switch } from './Switch';
 import { noFocusRing, radius, space, typeScale } from '../theme';
 import {
   DEFAULT_WEBDAV,
@@ -231,25 +232,11 @@ export function WebDavModal({ visible, onClose }: { visible: boolean; onClose: (
                     {t('webdav.autoSyncDetail')}
                   </Text>
                 </View>
-                <View
-                  style={[
-                    styles.switchTrack,
-                    {
-                      backgroundColor: config.autoSync ? palette.accent : palette.surfaceAlt,
-                      borderColor: config.autoSync ? palette.accent : palette.border,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.switchKnob,
-                      {
-                        backgroundColor: config.autoSync ? '#FFFFFF' : palette.textMuted,
-                        transform: [{ translateX: config.autoSync ? 20 : 0 }],
-                      },
-                    ]}
-                  />
-                </View>
+                <Switch value={config.autoSync} onValueChange={(next) => {
+                  const n = { ...config, autoSync: next };
+                  setConfig(n);
+                  saveWebDavConfig(n);
+                }} palette={palette} />
               </Pressable>
 
               {error ? (
@@ -440,19 +427,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
     paddingVertical: space.xs,
-  },
-  switchTrack: {
-    width: 48,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 3,
-    justifyContent: 'center',
-  },
-  switchKnob: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
   },
   actions: {
     flexDirection: 'row',

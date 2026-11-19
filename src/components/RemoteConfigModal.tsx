@@ -20,6 +20,7 @@ import {
   type RemoteConfigCfg,
 } from '../lib/remoteConfig';
 import { useStore } from '../store';
+import { Switch } from './Switch';
 import { noFocusRing, radius, space, typeScale } from '../theme';
 
 export function RemoteConfigModal({
@@ -112,25 +113,7 @@ export function RemoteConfigModal({
                     {t('remote.enableDetail')}
                   </Text>
                 </View>
-                <View
-                  style={[
-                    styles.switchTrack,
-                    {
-                      backgroundColor: draft.enabled ? palette.accent : palette.surfaceAlt,
-                      borderColor: draft.enabled ? palette.accent : palette.border,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.switchKnob,
-                      {
-                        backgroundColor: draft.enabled ? '#FFFFFF' : palette.textMuted,
-                        transform: [{ translateX: draft.enabled ? 20 : 0 }],
-                      },
-                    ]}
-                  />
-                </View>
+                <Switch value={draft.enabled} onValueChange={toggle} palette={palette} />
               </Pressable>
 
               <View style={{ gap: 5 }}>
@@ -229,15 +212,6 @@ const styles = StyleSheet.create({
   toggleMain: { flex: 1, gap: 2 },
   toggleTitle: { fontSize: 14.5, fontWeight: '600' },
   toggleDetail: { fontSize: 11.5 },
-  switchTrack: {
-    width: 46,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  switchKnob: { width: 20, height: 20, borderRadius: 10 },
   fieldLabel: { fontSize: 11.5, fontWeight: '600' },
   inputBox: {
     flexDirection: 'row',
