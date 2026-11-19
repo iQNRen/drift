@@ -1,22 +1,13 @@
 name: Build & Publish
 
-# 推送到 master 或手动触发：发布 OTA 热更新 + 构建 Android APK
+# 完整发布（OTA + APK + GitHub Release）：由打 tag v* 或手动触发。
+# 日常 push master 只跑 ota.yml（热更新，快），不重复构建 APK。
 on:
   push:
-    branches: [master]
-    # 只对代码/配置变更触发构建；README/LICENSE/docs 改动不再烧 CI
-    paths:
-      - 'src/**'
-      - 'App.tsx'
-      - 'app.json'
-      - 'eas.json'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/**'
-      - 'assets/**'
+    tags: ['v*']
   workflow_dispatch:
 
-# 同一时间只跑一个发布构建；新 push 自动取消排队中的旧构建（最新优先）
+# 同一时间只跑一个发布构建；新触发自动取消排队中的旧构建（最新优先）
 concurrency:
   group: release-build
   cancel-in-progress: true

@@ -342,6 +342,7 @@ function Field({
   secureTextEntry?: boolean;
   keyboardType?: 'url' | 'default';
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 }}>
@@ -356,13 +357,15 @@ function Field({
         autoCorrect={false}
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         style={[
           styles.input,
           noFocusRing,
           {
             color: palette.text,
-            backgroundColor: palette.surfaceAlt,
-            borderColor: palette.border,
+            backgroundColor: palette.surface,
+            borderColor: focused ? palette.accent : palette.border,
           },
         ]}
       />

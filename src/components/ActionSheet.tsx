@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../store';
-import { radius, space, typeScale } from '../theme';
+import { radius, space, typeScale, noFocusRing } from '../theme';
 
 export type SheetOption = {
   label: string;
@@ -31,7 +31,9 @@ export type SheetState =
       placeholder?: string;
       initial?: string;
       submitLabel: string;
-      onSubmit: (text: string) => void;
+      /** 可选：新建分类时供用户选择的图标列表（Ionicons 名） */
+      iconOptions?: string[];
+      onSubmit: (text: string, icon?: string) => void;
     }
   | {
       type: 'options';
@@ -51,9 +53,15 @@ export function ActionSheet({
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [selectedIcon, setSelectedIcon] = useState<string | null>(null);
 
   useEffect(() => {
-    if (sheet?.type === 'prompt') setText(sheet.initial ?? '');
+    if (sheet?.type === 'prompt') {
+      setText(sheet.initial ?? '');
+      setFocused(false);
+      setSelectedIcon(null);
+    }
   }, [sheet]);
 
   if (!sheet) return null;
@@ -63,7 +71,7 @@ export function ActionSheet({
   const submitPrompt = () => {
     const value = text.trim();
     if (!value || sheet.type !== 'prompt') return;
-    sheet.onSubmit(value);
+    sheet.onSubmit(value, selectedIcon ?? undefined);
     close();
   };
 
@@ -91,26 +99,57 @@ export function ActionSheet({
             ) : null}
 
             {sheet.type === 'prompt' ? (
-              <View
-                style={[
-                  styles.inputWrap,
-                  {
-                    backgroundColor: palette.surfaceAlt,
-                    borderColor: palette.border,
-                  },
-                ]}
-              >
-                <TextInput
-                  value={text}
-                  onChangeText={setText}
-                  autoFocus
-                  placeholder={sheet.placeholder}
-                  placeholderTextColor={palette.textFaint}
-                  returnKeyType="done"
-                  onSubmitEditing={submitPrompt}
-                  style={[styles.input, { color: palette.text }]}
-                />
-              </View>
+              <>
+                <View
+                  style={[
+                    styles.inputWrap,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: focused ? palette.accent : palette.border,
+                    },
+                  ]}
+                >
+                  <TextInput
+                    value={text}
+                    onChangeText={setText}
+                    autoFocus
+                    placeholder={sheet.placeholder}
+                    placeholderTextColor={palette.textFaint}
+                    returnKeyType="done"
+                    onSubmitEditing={submitPrompt}
+                    onFocus={() => setFocused(true)}
+                    onBlur={() => setFocused(false)}
+                    style={[styles.input, { color: palette.text }, noFocusRing]}
+                  />
+                </View>
+                {sheet.iconOptions && sheet.iconOptions.length > 0 ? (
+                  <View style={styles.iconGrid}>
+                    {sheet.iconOptions.map((iconName) => {
+                      const selected = selectedIcon === iconName;
+                      return (
+                        <Pressable
+                          key={iconName}
+                          onPress={() => setSelectedIcon(selected ? null : iconName)}
+                          accessibilityRole="button"
+                          style={[
+                            styles.iconOption,
+                            {
+                              backgroundColor: selected ? palette.accentSoft : palette.surfaceAlt,
+                              borderColor: selected ? palette.accent : palette.border,
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name={iconName as keyof typeof Ionicons.glyphMap}
+                            size={19}
+                            color={selected ? palette.accent : palette.textMuted}
+                          />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </>
             ) : (
               <ScrollView style={styles.optionList} bounces={false}>
                 {sheet.options.map((option, index) => (
@@ -223,8 +262,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   input: {
-    height: 48,
+    height: 44,
     fontSize: 14,
+  },
+  iconGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  iconOption: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   optionList: {
     maxHeight: 320,

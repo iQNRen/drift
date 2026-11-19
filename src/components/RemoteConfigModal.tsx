@@ -141,7 +141,7 @@ export function RemoteConfigModal({
                   style={[
                     styles.inputBox,
                     {
-                      backgroundColor: palette.surfaceAlt,
+                      backgroundColor: palette.surface,
                       borderColor: focused === 'endpoint' ? palette.accent : palette.border,
                     },
                   ]}

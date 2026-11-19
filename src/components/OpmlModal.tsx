@@ -24,6 +24,7 @@ export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () 
   const [xml, setXml] = useState('');
   const [fileName, setFileName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reset = () => {
@@ -152,13 +153,15 @@ export function OpmlModal({ visible, onClose }: { visible: boolean; onClose: () 
               multiline
               autoCapitalize="none"
               autoCorrect={false}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
               style={[
                 styles.textArea,
                 noFocusRing,
                 {
                   color: palette.text,
-                  backgroundColor: palette.surfaceAlt,
-                  borderColor: error ? palette.danger : palette.border,
+                  backgroundColor: palette.surface,
+                  borderColor: error ? palette.danger : focused ? palette.accent : palette.border,
                 },
               ]}
             />

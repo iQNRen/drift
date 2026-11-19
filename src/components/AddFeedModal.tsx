@@ -41,6 +41,7 @@ export function AddFeedModal({
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
 
   const close = () => {
     if (busy) return;
@@ -94,8 +95,8 @@ export function AddFeedModal({
               style={[
                 styles.inputWrap,
                 {
-                  backgroundColor: palette.surfaceAlt,
-                  borderColor: error ? palette.danger : palette.border,
+                  backgroundColor: palette.surface,
+                  borderColor: error ? palette.danger : focused ? palette.accent : palette.border,
                 },
               ]}
             >
@@ -113,6 +114,8 @@ export function AddFeedModal({
                 returnKeyType="go"
                 onSubmitEditing={submit}
                 editable={!busy}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
                 style={[styles.input, noFocusRing, { color: palette.text }]}
               />
             </View>
@@ -288,7 +291,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   input: {
-    height: 48,
+    height: 44,
     fontSize: 14,
   },
   error: {

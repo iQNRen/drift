@@ -22,7 +22,7 @@ import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRe
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SwipeableRow } from '../components/SwipeableRow';
 import { clockTime, greeting } from '../lib/format';
-import { categoryIcon } from '../lib/categoryIcon';
+import { categoryIconWith } from '../lib/categoryIcon';
 import { t as tModule, useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
@@ -360,6 +360,7 @@ export function TimelineScreen({
                   <CategoryTab
                     key={cat.id}
                     label={cat.name}
+                    icon={cat.icon}
                     unread={categoryUnread.get(cat.id) ?? 0}
                     active={categoryFilter === cat.id}
                     onPress={() => setCategoryFilter(categoryFilter === cat.id ? null : cat.id)}
@@ -569,17 +570,19 @@ function SourceTab({
 
 function CategoryTab({
   label,
+  icon,
   unread,
   active,
   onPress,
 }: {
   label: string;
+  icon?: string;
   unread: number;
   active: boolean;
   onPress: () => void;
 }) {
   const { palette } = useStore();
-  const { icon, activeIcon } = categoryIcon(label);
+  const { icon: iconName, activeIcon } = categoryIconWith(label, icon);
   return (
     <Pressable
       onPress={onPress}
@@ -587,7 +590,7 @@ function CategoryTab({
     >
       <View style={styles.sourceTabInner}>
         <Ionicons
-          name={active ? activeIcon : icon}
+          name={active ? activeIcon : iconName}
           size={13}
           color={active ? palette.accent : palette.textMuted}
         />

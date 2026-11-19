@@ -49,7 +49,7 @@ type StoreValue = {
   applyBackup: (payload: BackupPayload) => void;
   getSnapshot: () => BackupPayload;
   removeFeed: (id: string) => void;
-  addCategory: (name: string) => string;
+  addCategory: (name: string, icon?: string) => string;
   renameCategory: (id: string, name: string) => void;
   removeCategory: (id: string) => void;
   setFeedCategory: (feedId: string, categoryId: string | null) => void;
@@ -342,7 +342,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const addCategory = useCallback((name: string) => {
+  const addCategory = useCallback((name: string, icon?: string) => {
     const trimmed = name.trim();
     const existing = stateRef.current.categories?.find(
       (c) => c.name.toLowerCase() === trimmed.toLowerCase()
@@ -351,6 +351,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const category: Category = {
       id: `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       name: trimmed,
+      ...(icon ? { icon } : {}),
     };
     setState((prev) => ({
       ...prev,

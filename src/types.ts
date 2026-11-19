@@ -14,6 +14,8 @@ export type Feed = {
 export type Category = {
   id: string;
   name: string;
+  /** 用户选择的图标（Ionicons 名）；未选则按分类名自动推断 */
+  icon?: string;
 };
 
 export type Article = {

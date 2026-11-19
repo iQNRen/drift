@@ -41,6 +41,34 @@ const FALLBACK: [IoniconName, IoniconName][] = [
   ['sparkles-outline', 'sparkles'],
 ];
 
+/** 供用户新建分类时选择的候选图标（Ionicons 名，outline 变体即可，渲染时自动配对 filled） */
+export const CATEGORY_ICON_CHOICES: IoniconName[] = [
+  'book-outline',
+  'newspaper-outline',
+  'videocam-outline',
+  'musical-notes-outline',
+  'mic-outline',
+  'people-outline',
+  'hardware-chip-outline',
+  'code-slash-outline',
+  'cash-outline',
+  'game-controller-outline',
+  'school-outline',
+  'color-palette-outline',
+  'home-outline',
+  'heart-outline',
+  'restaurant-outline',
+  'airplane-outline',
+  'camera-outline',
+  'cart-outline',
+  'flask-outline',
+  'star-outline',
+  'flame-outline',
+  'leaf-outline',
+  'planet-outline',
+  'rocket-outline',
+];
+
 function hashName(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -52,4 +80,19 @@ export function categoryIcon(name: string): { icon: IoniconName; activeIcon: Ion
   if (match) return { icon: match[0], activeIcon: match[1] };
   const [icon, activeIcon] = FALLBACK[hashName(name) % FALLBACK.length];
   return { icon, activeIcon };
+}
+
+/** 优先使用用户显式选择的图标（显式名存 outline 变体），否则按名字推断 */
+export function categoryIconWith(
+  name: string,
+  icon?: string,
+): { icon: IoniconName; activeIcon: IoniconName } {
+  if (icon) {
+    const outline = icon as IoniconName;
+    const filledName = icon.endsWith('-outline') ? icon.slice(0, -8) : icon;
+    const filledNameKey = filledName as keyof typeof Ionicons.glyphMap;
+    const filled = (Ionicons.glyphMap[filledNameKey] ? filledName : outline) as IoniconName;
+    return { icon: outline, activeIcon: filled };
+  }
+  return categoryIcon(name);
 }

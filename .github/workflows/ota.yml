@@ -1,0 +1,49 @@
+name: OTA Update
+
+# 日常提交只做热更新（快，几分钟），不发 APK。
+# 需要发布 APK / GitHub Release 时打 tag v*（触发 release.yml）。
+on:
+  push:
+    branches: [master]
+    # 只对代码/配置变更触发；README/LICENSE/docs 不触发
+    paths:
+      - 'src/**'
+      - 'App.tsx'
+      - 'app.json'
+      - 'eas.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/**'
+      - 'assets/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ota-update
+  cancel-in-progress: true
+
+jobs:
+  ota:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # 只发 OTA 热更新，不构建 APK（已安装用户下次启动自动拉取）
+      - name: Publish OTA update
+        run: eas update --platform android --branch production --message "OTA @ ${{ github.sha }}" --non-interactive

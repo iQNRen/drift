@@ -17,7 +17,7 @@ import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRe
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { relativeTime } from '../lib/format';
-import { categoryIcon } from '../lib/categoryIcon';
+import { categoryIconWith, CATEGORY_ICON_CHOICES } from '../lib/categoryIcon';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
@@ -80,8 +80,9 @@ export function FeedsScreen({
       title: t('feeds.newCategory'),
       placeholder: t('feeds.categoryNamePlaceholder'),
       submitLabel: t('feeds.create'),
-      onSubmit: (name) => {
-        const id = addCategory(name);
+      iconOptions: CATEGORY_ICON_CHOICES,
+      onSubmit: (name, icon) => {
+        const id = addCategory(name, icon);
         showToast(t('feeds.categoryCreated', { name }));
         setCollapsed((prev) => ({ ...prev, [id]: false }));
       },
@@ -119,7 +120,7 @@ export function FeedsScreen({
         },
         ...catList.map((category) => ({
           label: category.name,
-          icon: categoryIcon(category.name).icon,
+          icon: categoryIconWith(category.name, category.icon).icon,
           current: feed.categoryId === category.id,
           onPress: () => {
             setFeedCategory(feed.id, category.id);
@@ -220,7 +221,7 @@ export function FeedsScreen({
     const groupFeeds = byCat.get(category.id) ?? [];
     const isCollapsed = collapsed[category.id];
     const groupUnread = groupFeeds.reduce((sum, feed) => sum + unreadOf(feed.id), 0);
-    const { icon, activeIcon } = categoryIcon(category.name);
+    const { icon, activeIcon } = categoryIconWith(category.name, category.icon);
     return (
       <View key={category.id}>
         <Pressable
