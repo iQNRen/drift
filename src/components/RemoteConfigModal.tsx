@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, height: 44, fontSize: 13.5, padding: 0 },
   footnote: { fontSize: 11, lineHeight: 16 },
-  actions: { flexDirection: 'row', paddingTop: space.xs },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: space.xs },
   testButton: {
     flexDirection: 'row',
     alignItems: 'center',

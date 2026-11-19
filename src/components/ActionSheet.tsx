@@ -199,7 +199,12 @@ export function ActionSheet({
             )}
 
             {sheet.type === 'prompt' ? (
-              <>
+              <View style={styles.footer}>
+                <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
+                  <Text style={{ color: palette.textMuted, fontSize: 14, fontWeight: '600' }}>
+                    {t('common.cancel')}
+                  </Text>
+                </Pressable>
                 <Pressable
                   onPress={submitPrompt}
                   style={({ pressed }) => [
@@ -207,16 +212,11 @@ export function ActionSheet({
                     { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
                   ]}
                 >
-                  <Text style={{ color: palette.accentText, fontSize: 15, fontWeight: '700' }}>
+                  <Text style={{ color: palette.accentText, fontSize: 14.5, fontWeight: '700' }}>
                     {sheet.submitLabel}
                   </Text>
                 </Pressable>
-                <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
-                  <Text style={{ color: palette.textMuted, fontSize: 13, fontWeight: '600' }}>
-                    {t('common.cancel')}
-                  </Text>
-                </Pressable>
-              </>
+              </View>
             ) : null}
           </Pressable>
         </Pressable>
@@ -296,15 +296,23 @@ const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
   },
-  submit: {
-    height: 50,
-    borderRadius: radius.md,
+  footer: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
+    gap: space.md,
     marginTop: space.xs,
   },
-  cancel: {
+  submit: {
+    height: 44,
+    borderRadius: radius.pill,
+    paddingHorizontal: 26,
     alignItems: 'center',
-    paddingVertical: 6,
+    justifyContent: 'center',
+  },
+  cancel: {
+    height: 44,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
   },
 });
