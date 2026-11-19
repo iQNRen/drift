@@ -19,10 +19,13 @@ export function ArticleCard({
   onPress: () => void;
   onToggleStar?: () => void;
 }) {
-  const { palette } = useStore();
+  const { palette, categories } = useStore();
   const { t } = useI18n();
   const [imgFailed, setImgFailed] = useState(false);
   const showCover = Boolean(article.cover) && !imgFailed;
+  const catName = feed?.categoryId
+    ? categories.find((c) => c.id === feed.categoryId)?.name
+    : undefined;
 
   return (
     <Pressable
@@ -45,6 +48,19 @@ export function ArticleCard({
           <Text style={[styles.time, { color: palette.textFaint }]}>
             {relativeTime(article.publishedAt)}
           </Text>
+          {catName ? (
+            <>
+              <Text style={[styles.dot, { color: palette.textFaint }]}>·</Text>
+              <View style={[styles.catChip, { backgroundColor: palette.accentSoft }]}>
+                <Text
+                  numberOfLines={1}
+                  style={{ color: palette.accent, fontSize: 10, fontWeight: '600' }}
+                >
+                  {catName}
+                </Text>
+              </View>
+            </>
+          ) : null}
           {!article.read ? (
             <View style={[styles.unread, { backgroundColor: palette.accent }]} />
           ) : null}
@@ -119,6 +135,12 @@ const styles = StyleSheet.create({
   },
   time: {
     fontSize: 10.5,
+  },
+  catChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    maxWidth: 88,
   },
   unread: {
     width: 5,

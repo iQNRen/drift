@@ -27,6 +27,7 @@ export function SavedScreen({
     articles,
     feeds,
     notes,
+    categories,
     palette,
     toggleStar,
     toggleRead,
@@ -113,33 +114,43 @@ export function SavedScreen({
           <View style={{ height: space.md }} />
         </View>
       }
-      renderItem={({ item }) =>
-        'text' in item ? (
-          <View style={[styles.noteCard, { backgroundColor: palette.surface }]}>
-            <Text style={{ color: palette.text, fontSize: 13.5, lineHeight: 21 }}>
-              {item.text}
-            </Text>
-            <View style={styles.noteMeta}>
-              <Text
-                numberOfLines={1}
-                style={{ color: palette.textFaint, fontSize: 10.5, flex: 1 }}
-              >
-                《{item.articleTitle}》 · {item.feedTitle} · {relativeTime(item.createdAt)}
+      renderItem={({ item }) => {
+        if ('text' in item) {
+          // 笔记卡片：经 articleId → feed → category 解析所属分类
+          const noteArticle = articles.find((a) => a.id === item.articleId);
+          const noteFeed = noteArticle ? feedById.get(noteArticle.feedId) : undefined;
+          const noteCat = noteFeed?.categoryId
+            ? categories.find((c) => c.id === noteFeed.categoryId)?.name
+            : undefined;
+          return (
+            <View style={[styles.noteCard, { backgroundColor: palette.surface }]}>
+              <Text style={{ color: palette.text, fontSize: 13.5, lineHeight: 21 }}>
+                {item.text}
               </Text>
-              <Pressable
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('article.noteDelete')}
-                onPress={() => {
-                  removeNote(item.id);
-                  showToast(t('saved.noteDeleted'));
-                }}
-              >
-                <Ionicons name="trash-outline" size={15} color={palette.textFaint} />
-              </Pressable>
+              <View style={styles.noteMeta}>
+                <Text
+                  numberOfLines={1}
+                  style={{ color: palette.textFaint, fontSize: 10.5, flex: 1 }}
+                >
+                  《{item.articleTitle}》 · {item.feedTitle}
+                  {noteCat ? ` · ${noteCat}` : ''} · {relativeTime(item.createdAt)}
+                </Text>
+                <Pressable
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('article.noteDelete')}
+                  onPress={() => {
+                    removeNote(item.id);
+                    showToast(t('saved.noteDeleted'));
+                  }}
+                >
+                  <Ionicons name="trash-outline" size={15} color={palette.textFaint} />
+                </Pressable>
+              </View>
             </View>
-          </View>
-        ) : (
+          );
+        }
+        return (
           <View style={styles.cardWrap}>
             <SwipeableRow
               actions={[
@@ -167,8 +178,8 @@ export function SavedScreen({
               />
             </SwipeableRow>
           </View>
-        )
-      }
+        );
+      }}
       ItemSeparatorComponent={() => <View style={{ height: space.sm + 2 }} />}
       ListEmptyComponent={
         tab === 'notes' ? (
