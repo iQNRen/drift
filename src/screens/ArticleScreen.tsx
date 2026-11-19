@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetState } from '../components/ActionSheet';
 import { FeedAvatar } from '../components/FeedAvatar';
+import { MediaBlock } from '../components/MediaBlock';
 import { aiAsk, aiSummarize } from '../lib/ai';
 import { fullDate, readingMinutes } from '../lib/format';
 import { useI18n } from '../lib/i18n';
@@ -30,6 +31,8 @@ import { radius, readerFontSizes, space } from '../theme';
 import type { Feed } from '../types';
 
 const IMG_MARKER = /^\[img:([^\]]+)\]$/;
+const VIDEO_MARKER = /^\[video:([^\]]+)\]$/;
+const IFRAME_MARKER = /^\[iframe:([^\]]+)\]$/;
 
 export function ArticleScreen({
   articleId,
@@ -145,13 +148,17 @@ export function ArticleScreen({
     return () => window.removeEventListener('mouseup', onMouseUp);
   }, []);
 
-  // 中英对照：原文为主，译文按下标跟在对应段落后面（图片标记不显示译文）
+  // 中英对照：原文为主，译文按下标跟在对应段落后面（图片/视频标记不显示译文）
   const blocks = useMemo(() => {
     return paragraphs
       .filter(Boolean)
       .map((p, index) => {
         const marker = IMG_MARKER.exec(p.trim());
         if (marker) return { kind: 'img' as const, url: marker[1] };
+        const video = VIDEO_MARKER.exec(p.trim());
+        if (video) return { kind: 'video' as const, url: video[1] };
+        const frame = IFRAME_MARKER.exec(p.trim());
+        if (frame) return { kind: 'iframe' as const, url: frame[1] };
         return {
           kind: 'text' as const,
           text: p,
@@ -517,6 +524,8 @@ export function ArticleScreen({
                   style={[styles.inlineImage, { backgroundColor: palette.surfaceAlt }]}
                   resizeMode="cover"
                 />
+              ) : block.kind === 'video' || block.kind === 'iframe' ? (
+                <MediaBlock key={index} kind={block.kind} url={block.url} palette={palette} />
               ) : (
                 <Pressable
                   key={index}

@@ -60,6 +60,22 @@ export function toParagraphs(html: string, baseUrl?: string): string {
       const url = baseUrl ? absoluteUrl(decodeEntities(src), baseUrl) : decodeEntities(src);
       return `\n\n[img:${url}]\n\n`;
     })
+    // 保留正文视频（<video><source> 或 video src）：转成标记，阅读页用 HTML5 video 播放
+    .replace(/<video[\s\S]*?<\/video>/gi, (tag) => {
+      const src =
+        /<source[^>]+src=["']([^"']+)["']/i.exec(tag)?.[1] ??
+        /src=["']([^"']+)["']/i.exec(tag)?.[1];
+      if (!src) return ' ';
+      const url = baseUrl ? absoluteUrl(decodeEntities(src), baseUrl) : decodeEntities(src);
+      return `\n\n[video:${url}]\n\n`;
+    })
+    // 保留正文 iframe（YouTube / B站 / 微博视频等内嵌播放器）：转成标记，阅读页 iframe 播放
+    .replace(/<iframe[^>]*>/gi, (tag) => {
+      const src = /src=["']([^"']+)["']/i.exec(tag)?.[1];
+      if (!src) return ' ';
+      const url = baseUrl ? absoluteUrl(decodeEntities(src), baseUrl) : decodeEntities(src);
+      return `\n\n[iframe:${url}]\n\n`;
+    })
     .replace(/<[^>]+>/g, '');
   const text = decodeEntities(cleaned).replace(/\r/g, '');
   return text
