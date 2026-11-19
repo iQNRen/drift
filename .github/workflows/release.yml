@@ -14,7 +14,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # eas-cli 27.x 依赖 @oclif/plugin-autocomplete，要求 node >= 22
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
