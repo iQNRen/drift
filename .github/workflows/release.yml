@@ -4,7 +4,22 @@ name: Build & Publish
 on:
   push:
     branches: [master]
+    # 只对代码/配置变更触发构建；README/LICENSE/docs 改动不再烧 CI
+    paths:
+      - 'src/**'
+      - 'App.tsx'
+      - 'app.json'
+      - 'eas.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/**'
+      - 'assets/**'
   workflow_dispatch:
+
+# 同一时间只跑一个发布构建；新 push 自动取消排队中的旧构建（最新优先）
+concurrency:
+  group: release-build
+  cancel-in-progress: true
 
 # GITHUB_TOKEN 需写权限才能创建 GitHub Release
 permissions:
@@ -45,10 +60,12 @@ jobs:
 
       # 3) 下载 EAS 云端构建产物（eas artifact:download 已被新版 CLI 移除，
       #    改用 build:list --json 取 buildUrl，再 curl 直接下载 APK）
+      #    注意：--limit 1 可能取到仍在 IN_QUEUE（artifacts 为空）的最新 build，
+      #    因此取最近 10 条里第一个有 buildUrl 的（最新已完成的构建）
       - name: Download APK artifact
         run: |
-          eas build:list --platform android --limit 1 --json --non-interactive > /tmp/builds.json
-          BUILD_URL=$(jq -r '.[0].artifacts.buildUrl // empty' /tmp/builds.json)
+          eas build:list --platform android --limit 10 --json --non-interactive > /tmp/builds.json
+          BUILD_URL=$(jq -r '[.[] | select(.artifacts.buildUrl != null)][0].artifacts.buildUrl // empty' /tmp/builds.json)
           if [ -z "$BUILD_URL" ]; then
             echo "::error::No buildUrl found in EAS build list:"
             cat /tmp/builds.json
