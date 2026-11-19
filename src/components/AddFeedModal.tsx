@@ -12,7 +12,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useI18n } from '../lib/i18n';
+import { categoryIconWith } from '../lib/categoryIcon';
 import { useStore } from '../store';
 import { noFocusRing, radius, space, typeScale } from '../theme';
 
@@ -23,6 +25,13 @@ const SUGGESTIONS = [
   { label: '36 氪', url: 'https://36kr.com/feed' },
   { label: 'The Verge', url: 'https://www.theverge.com/rss/index.xml' },
   { label: 'V2EX', url: 'https://www.v2ex.com/index.xml' },
+];
+
+// RSSHub 生成源：把任意网页转成 RSS。填公共实例 https://rsshub.app/... 即可
+const RHUB_SUGGESTIONS = [
+  { label: '少数派', url: 'https://rsshub.app/sspai' },
+  { label: '豆瓣热映', url: 'https://rsshub.app/douban/movie/nowplaying' },
+  { label: 'GitHub Trending', url: 'https://rsshub.app/github/trending' },
 ];
 
 export function AddFeedModal({
@@ -146,6 +155,11 @@ export function AddFeedModal({
                     },
                   ]}
                 >
+                  <Ionicons
+                    name="albums-outline"
+                    size={14}
+                    color={categoryId === null ? palette.accentText : palette.text}
+                  />
                   <Text
                     style={{
                       color: categoryId === null ? palette.accentText : palette.text,
@@ -158,6 +172,7 @@ export function AddFeedModal({
                 </Pressable>
                 {(categories ?? []).map((cat) => {
                   const selected = categoryId === cat.id;
+                  const { icon } = categoryIconWith(cat.name, cat.icon);
                   return (
                     <Pressable
                       key={cat.id}
@@ -171,6 +186,11 @@ export function AddFeedModal({
                         },
                       ]}
                     >
+                      <Ionicons
+                        name={icon}
+                        size={14}
+                        color={selected ? palette.accentText : palette.text}
+                      />
                       <Text
                         style={{
                           color: selected ? palette.accentText : palette.text,
@@ -216,6 +236,46 @@ export function AddFeedModal({
                 </Pressable>
               ))}
             </ScrollView>
+
+            {/* RSSHub 生成源：任意网页转 RSS */}
+            <View style={{ gap: space.sm }}>
+              <View style={{ gap: 3 }}>
+                <Text style={[styles.sectionLabel, { color: palette.textMuted }]}>
+                  {t('addFeed.rsshub')}
+                </Text>
+                <Text style={{ color: palette.textFaint, fontSize: 11, lineHeight: 15 }}>
+                  {t('addFeed.rsshubHint')}
+                </Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chips}
+              >
+                {RHUB_SUGGESTIONS.map((item) => (
+                  <Pressable
+                    key={item.url}
+                    onPress={() => {
+                      setUrl(item.url);
+                      setError(null);
+                    }}
+                    style={({ pressed }) => [
+                      styles.suggestion,
+                      {
+                        backgroundColor: palette.accentSoft,
+                        borderColor: palette.accent,
+                        opacity: pressed ? 0.7 : 1,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="flash-outline" size={13} color={palette.accent} />
+                    <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '600' }}>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
 
             {/* 操作区右对齐横排，不用通栏按钮 */}
             <View style={styles.footer}>
@@ -309,6 +369,9 @@ const styles = StyleSheet.create({
     paddingRight: space.lg,
   },
   suggestion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: radius.pill,

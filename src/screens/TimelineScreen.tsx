@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -64,6 +65,7 @@ export function TimelineScreen({
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [brokenModalOpen, setBrokenModalOpen] = useState(false);
   const listRef = useRef<SectionList<Article>>(null);
   const [showTop, setShowTop] = useState(false);
   const showTopRef = useRef(false);
@@ -306,6 +308,16 @@ export function TimelineScreen({
                     onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
                     active={searchOpen}
                   />
+                  {brokenFeeds.length > 0 ? (
+                    <IconButton
+                      icon="warning-outline"
+                      activeIcon="warning"
+                      active
+                      badge={brokenFeeds.length}
+                      label={t('timeline.brokenFeedsTitle')}
+                      onPress={() => setBrokenModalOpen(true)}
+                    />
+                  ) : null}
                   {remoteFeatures?.showAgent !== false ? (
                     <IconButton icon="sparkles-outline" onPress={onOpenAgent} accent />
                   ) : null}
@@ -379,21 +391,7 @@ export function TimelineScreen({
               </ScrollView>
             ) : null}
 
-            {brokenFeeds.length > 0 ? (
-              <View
-                style={[
-                  styles.notice,
-                  { backgroundColor: palette.accentSoft, borderColor: palette.border },
-                ]}
-              >
-                <Text style={{ color: palette.danger, fontSize: 11.5, fontWeight: '600' }}>
-                  {t('timeline.brokenFeeds', { n: brokenFeeds.length })}
-                </Text>
-                <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 11 }}>
-                  {brokenFeeds[0].title}：{brokenFeeds[0].error}
-                </Text>
-              </View>
-            ) : lastRefreshAt ? (
+            {lastRefreshAt ? (
               <Text style={[styles.updated, { color: palette.textFaint }]}>
                 {t('timeline.lastSync', { time: clockTime(lastRefreshAt) })}
               </Text>
@@ -462,6 +460,92 @@ export function TimelineScreen({
           <Ionicons name="arrow-up" size={17} color={palette.text} />
         </Pressable>
       ) : null}
+
+      {/* 刷新失败详情弹层：顶部图标触发，点击查看具体源与原因 */}
+      <Modal
+        visible={brokenModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setBrokenModalOpen(false)}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => setBrokenModalOpen(false)}
+        >
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: palette.surface }]}
+            onPress={() => undefined}
+          >
+            <View style={styles.modalHeader}>
+              <View style={styles.modalTitleRow}>
+                <Ionicons name="warning" size={16} color={palette.danger} />
+                <Text style={[styles.modalTitle, { color: palette.text }]}>
+                  {t('timeline.brokenFeedsTitle')}
+                </Text>
+              </View>
+              <Pressable hitSlop={8} onPress={() => setBrokenModalOpen(false)}>
+                <Ionicons name="close" size={18} color={palette.textMuted} />
+              </Pressable>
+            </View>
+            <ScrollView style={{ maxHeight: 260 }}>
+              {brokenFeeds.length === 0 ? (
+                <Text style={[styles.modalEmpty, { color: palette.textMuted }]}>
+                  {t('timeline.brokenFeedsEmpty')}
+                </Text>
+              ) : (
+                brokenFeeds.map((feed) => (
+                  <View
+                    key={feed.id}
+                    style={[styles.modalItem, { borderTopColor: palette.border }]}
+                  >
+                    <View style={styles.modalItemMain}>
+                      <Text
+                        numberOfLines={1}
+                        style={{ color: palette.text, fontSize: 13, fontWeight: '600' }}
+                      >
+                        {feed.title}
+                      </Text>
+                      <Text numberOfLines={2} style={{ color: palette.textMuted, fontSize: 11.5 }}>
+                        {feed.error}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.modalDot,
+                        { backgroundColor: palette.danger },
+                      ]}
+                    />
+                  </View>
+                ))
+              )}
+            </ScrollView>
+            {brokenFeeds.length > 0 ? (
+              <Pressable
+                onPress={() => {
+                  setBrokenModalOpen(false);
+                  refreshAll();
+                }}
+                disabled={refreshing}
+                style={({ pressed }) => [
+                  styles.modalRetry,
+                  {
+                    backgroundColor: palette.accent,
+                    opacity: pressed || refreshing ? 0.7 : 1,
+                  },
+                ]}
+              >
+                {refreshing ? (
+                  <ActivityIndicator size="small" color={palette.accentText} />
+                ) : (
+                  <Text style={{ color: palette.accentText, fontSize: 13, fontWeight: '700' }}>
+                    {t('timeline.brokenFeedsRetry')}
+                  </Text>
+                )}
+              </Pressable>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -718,14 +802,6 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     marginTop: 6,
   },
-  notice: {
-    marginHorizontal: space.xl,
-    marginTop: space.md,
-    padding: space.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 2,
-  },
   updated: {
     paddingHorizontal: space.xl,
     paddingTop: space.sm,
@@ -756,5 +832,57 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
+  },
+  modalOverlay: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space.xl,
+    backgroundColor: 'rgba(0,0,0,0.42)',
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    gap: space.md,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  modalEmpty: {
+    fontSize: 13,
+    paddingVertical: space.sm,
+  },
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.sm + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  modalItemMain: { flex: 1, gap: 3 },
+  modalDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  modalRetry: {
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
