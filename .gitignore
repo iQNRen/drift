@@ -42,3 +42,6 @@ yarn-error.*
 
 # web build output
 dist-web/
+
+# 本地下载的发布产物（APK 由 GitHub Release / EAS 存储，不进 git）
+artifacts/
