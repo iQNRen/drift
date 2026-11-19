@@ -39,9 +39,20 @@ jobs:
       - name: Build Android APK
         run: eas build --platform android --profile production --non-interactive
 
-      # 3) 把 EAS 构建产物下载到本工作区并作为 GitHub Actions artifact 上传
+      # 3) 下载 EAS 云端构建产物（eas artifact:download 已被新版 CLI 移除，
+      #    改用 build:list --json 取 buildUrl，再 curl 直接下载 APK）
       - name: Download APK artifact
-        run: eas artifact:download --platform android --output ./artifacts
+        run: |
+          eas build:list --platform android --limit 1 --json --non-interactive > /tmp/builds.json
+          BUILD_URL=$(jq -r '.[0].artifacts.buildUrl // empty' /tmp/builds.json)
+          if [ -z "$BUILD_URL" ]; then
+            echo "::error::No buildUrl found in EAS build list:"
+            cat /tmp/builds.json
+            exit 1
+          fi
+          mkdir -p artifacts
+          curl -fsSL "$BUILD_URL" -o artifacts/drift-release.apk
+          ls -lh artifacts/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
