@@ -1,6 +1,12 @@
 <div align="center">
 
-# 🧡 Drift
+<p align="center">
+  <img src="assets/icon.png" alt="Drift" width="88" height="88" />
+</p>
+
+# Drift
+
+**简体中文** | [English](./README.en.md)
 
 **Drift is your personal RSS reader — feed first, AI makes sense of it.**
 
@@ -14,6 +20,16 @@ Drift 是一款基于 **Expo / React Native** 的跨平台 RSS 阅读器：把�
 [![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20Web-ff7847?style=flat-square)](https://github.com/iQNRen/rss-reader)
 
 </div>
+
+---
+
+## 📈 Star History
+
+<p align="center">
+  <a href="https://star-history.com/#iQNRen/rss-reader&Date">
+    <img src="https://api.star-history.com/svg?repos=iQNRen/rss-reader&type=Date" alt="Star History" width="640" />
+  </a>
+</p>
 
 ---
 
@@ -71,12 +87,18 @@ npx eas build --platform android --profile production
 
 ## 🔄 发布链路
 
-每次 `push master`，GitHub Actions（`.github/workflows/release.yml`）自动执行：
+两条流水线，互不阻塞：
+
+**日常热更新**（`.github/workflows/ota.yml`）— 每次 `push master` 且改动命中 `src/**`、`app.json` 等白名单时触发。只跑 `npm ci` + `typecheck` + `eas update` 发布 OTA 到 `production` 分支（约 2 分钟），**不重复构建 APK**。
+
+**完整发布**（`.github/workflows/release.yml`）— 打 `v*` tag（如 `git tag v1.0.0 && git push --tags`）或手动触发：
 
 1. `npm ci` + `typecheck`
 2. `eas update` → 发布 OTA 热更新到 `production` 分支
 3. `eas build` → 云端构建 Android APK（production profile，`buildType=apk`）
 4. 下载 APK → 上传 Actions artifact + 发布到 **GitHub Releases**
+
+> 两条流水线均带 `concurrency`（同组新触发自动取消排队旧构建），避免连续提交互抢 EAS 队列拖慢构建。
 
 **用户获取更新：**
 
@@ -87,7 +109,7 @@ npx eas build --platform android --profile production
 
 - GitHub Secret：`EXPO_TOKEN`（EAS 认证）
 - `app.json` → `extra.eas.projectId` + `owner`（EAS 项目关联）
-- `release.yml` 使用 Node 22（eas-cli 27 依赖 `node>=22`）
+- `release.yml` / `ota.yml` 使用 Node 22（eas-cli 27 依赖 `node>=22`）
 
 ## 📁 目录结构
 
