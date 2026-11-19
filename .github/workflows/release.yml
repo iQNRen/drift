@@ -1,9 +1,9 @@
 name: Build & Publish
 
-# 推送到 main 或手动触发：发布 OTA 热更新 + 构建 Android APK
+# 推送到 master 或手动触发：发布 OTA 热更新 + 构建 Android APK
 on:
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
 
 jobs:
