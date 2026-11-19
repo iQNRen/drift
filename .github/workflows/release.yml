@@ -6,6 +6,10 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# GITHUB_TOKEN 需写权限才能创建 GitHub Release
+permissions:
+  contents: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -53,6 +57,16 @@ jobs:
           mkdir -p artifacts
           curl -fsSL "$BUILD_URL" -o artifacts/drift-release.apk
           ls -lh artifacts/
+
+      # 4) 发布到 GitHub Releases：生成唯一 tag，把 APK 作为 release 资产上传，
+      #    用户可直接在 Releases 页面下载 APK
+      - name: Publish GitHub Release
+        run: |
+          TAG="v$(date +%Y%m%d%H%M%S)"
+          gh release create "$TAG" \
+            --title "Drift $TAG" \
+            --notes "自动发布 @ ${{ github.sha }} · APK 见下方资产，安装前请启用「允许安装未知来源」" \
+            artifacts/drift-release.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
