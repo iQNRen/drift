@@ -23,16 +23,6 @@ A cross-platform RSS reader built with **Expo / React Native**. It hands the sou
 
 ---
 
-## 📈 Star History
-
-<p align="center">
-  <a href="https://star-history.com/#iQNRen/rss-reader&Date">
-    <img src="https://api.star-history.com/svg?repos=iQNRen/rss-reader&type=Date" alt="Star History" width="640" />
-  </a>
-</p>
-
----
-
 ## ✨ Features
 
 | | | |
@@ -130,3 +120,13 @@ rss-reader/
 ## 📄 License
 
 [MIT](LICENSE) — based on the Expo template; feature code belongs to the project owner.
+
+---
+
+## 📈 Star History
+
+<p align="center">
+  <a href="https://star-history.com/#iQNRen/rss-reader&Date">
+    <img src="https://api.star-history.com/svg?repos=iQNRen/rss-reader&type=Date" alt="Star History" width="640" />
+  </a>
+</p>

@@ -23,16 +23,6 @@ Drift 是一款基于 **Expo / React Native** 的跨平台 RSS 阅读器：把�
 
 ---
 
-## 📈 Star History
-
-<p align="center">
-  <a href="https://star-history.com/#iQNRen/rss-reader&Date">
-    <img src="https://api.star-history.com/svg?repos=iQNRen/rss-reader&type=Date" alt="Star History" width="640" />
-  </a>
-</p>
-
----
-
 ## ✨ 特性
 
 | | | |
@@ -130,3 +120,13 @@ rss-reader/
 ## 📄 License
 
 [MIT](LICENSE) — 基于 Expo 模板，功能代码归项目方所有。
+
+---
+
+## 📈 Star History
+
+<p align="center">
+  <a href="https://star-history.com/#iQNRen/rss-reader&Date">
+    <img src="https://api.star-history.com/svg?repos=iQNRen/rss-reader&type=Date" alt="Star History" width="640" />
+  </a>
+</p>
