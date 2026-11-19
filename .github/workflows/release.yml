@@ -75,6 +75,9 @@ jobs:
             --title "Drift $TAG" \
             --notes "自动发布 @ ${{ github.sha }} · APK 见下方资产，安装前请启用「允许安装未知来源」" \
             artifacts/drift-release.apk
+        env:
+          # gh CLI 在 Actions 里必须显式提供 GH_TOKEN（github.token 默认无权限）
+          GH_TOKEN: ${{ github.token }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
