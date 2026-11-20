@@ -208,16 +208,22 @@ const inputs: SeedInput[] = [
   },
 ];
 
-export const seedArticles: Article[] = inputs.map((item, index) => ({
-  id: `seed-article-${index + 1}`,
-  feedId: item.feedId,
-  title: item.title,
-  link: `https://example.com/seed/${index + 1}`,
-  summary: item.summary,
-  content: item.paragraphs.join('\n\n'),
-  author: item.author,
-  publishedAt: now - item.hoursAgo * HOUR,
-  cover: null,
-  read: item.read ?? index > 5,
-  starred: item.starred ?? false,
-}));
+export const seedArticles: Article[] = inputs.map((item, index) => {
+  const publishedAt = now - item.hoursAgo * HOUR;
+  const read = item.read ?? index > 5;
+  return {
+    id: `seed-article-${index + 1}`,
+    feedId: item.feedId,
+    title: item.title,
+    link: `https://example.com/seed/${index + 1}`,
+    summary: item.summary,
+    content: item.paragraphs.join('\n\n'),
+    author: item.author,
+    publishedAt,
+    cover: null,
+    // 已读的种子文章带 readAt（发布后 2~5 小时读掉），让统计/画像开箱就有真实分布
+    read,
+    readAt: read ? Math.min(now - HOUR, publishedAt + (2 + ((index * 7) % 4)) * HOUR) : undefined,
+    starred: item.starred ?? false,
+  };
+});

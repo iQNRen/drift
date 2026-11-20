@@ -3,6 +3,7 @@ import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
+import { computePersona } from '../lib/persona';
 import { useStore } from '../store';
 import { radius, space, typeScale } from '../theme';
 import type { UsageStat } from '../types';
@@ -55,47 +56,49 @@ export function StatsScreen({
     return { y: d.getFullYear(), m: d.getMonth() };
   });
 
-  const feedById = useMemo(() => new Map(feeds.map((f) => [f.id, f])), [feeds]);
-  const catById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
-
-  // 最爱读的来源 TOP5（按已读文章数）
-  const topFeeds = useMemo(() => {
-    const m = new Map<string, number>();
-    articles.forEach((a) => {
-      if (a.read) m.set(a.feedId, (m.get(a.feedId) ?? 0) + 1);
-    });
-    return [...m.entries()]
-      .map(([feedId, count]) => ({ feed: feedById.get(feedId), count }))
-      .filter((x) => x.feed)
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
-  }, [articles, feedById]);
-
-  // 内容分类偏好（已读文章按分类占比）
-  const catPref = useMemo(() => {
-    const m = new Map<string, number>();
-    let total = 0;
-    articles.forEach((a) => {
-      if (!a.read) return;
-      const cid = feedById.get(a.feedId)?.categoryId ?? '__none__';
-      m.set(cid, (m.get(cid) ?? 0) + 1);
-      total++;
-    });
-    if (!total) return [];
-    return [...m.entries()]
-      .map(([cid, count]) => ({
-        name: cid === '__none__' ? t('stats.uncat') : (catById.get(cid) ?? t('stats.uncat')),
-        count,
-        pct: count / total,
-      }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
-  }, [articles, feedById, catById, t]);
-
-  const starredCount = articles.filter((a) => a.starred).length;
-  const noteCount = notes.length;
-
   const today = useMemo(() => dateKey(new Date()), []);
+
+  // 所选时间范围的毫秒区间：画像、来源、分类偏好全部跟随这个范围计算
+  const rangeMs = useMemo(() => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const endOfToday = startOfToday + 86_399_000;
+    if (tab === 'today') return { startMs: startOfToday, endMs: endOfToday };
+    if (tab === 'week') return { startMs: startOfToday - 6 * 86_400_000, endMs: endOfToday };
+    if (tab === 'month') {
+      return {
+        startMs: new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
+        endMs: endOfToday,
+      };
+    }
+    if (tab === 'year') {
+      return { startMs: new Date(now.getFullYear(), 0, 1).getTime(), endMs: endOfToday };
+    }
+    return {
+      startMs: customStart
+        ? new Date(customStart.getFullYear(), customStart.getMonth(), customStart.getDate()).getTime()
+        : 0,
+      endMs: customEnd
+        ? new Date(customEnd.getFullYear(), customEnd.getMonth(), customEnd.getDate()).getTime() +
+          86_399_000
+        : 0,
+    };
+  }, [tab, customStart, customEnd]);
+
+  const persona = useMemo(
+    () =>
+      computePersona({
+        articles,
+        feeds,
+        categories,
+        notes,
+        usageStats,
+        startMs: rangeMs.startMs,
+        endMs: rangeMs.endMs,
+        todayKey: today,
+      }),
+    [articles, feeds, categories, notes, usageStats, rangeMs, today]
+  );
   const range = useMemo<UsageStat[]>(() => {
     if (!usageStats.length) return [];
     if (tab === 'today') return usageStats.filter((s) => s.date === today);
@@ -497,93 +500,199 @@ export function StatsScreen({
           </Text>
         </View>
 
-        {/* 阅读画像：让用户发现自己喜欢看什么、偏向什么 */}
+        {/* 阅读画像：跟随所选范围的轻量行为分析，读得越多越准 */}
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.profile')}</Text>
           <Text style={{ color: palette.textMuted, fontSize: 11.5, lineHeight: 17 }}>
             {t('stats.profileDesc')}
           </Text>
 
-          {/* 最爱读的来源 */}
-          <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.topFeeds')}</Text>
-          {topFeeds.length === 0 ? (
-            <Text style={{ color: palette.textFaint, fontSize: 12 }}>{t('stats.topFeedsEmpty')}</Text>
-          ) : (
-            <View style={{ gap: 8 }}>
-              {topFeeds.map((x) => (
-                <View key={x.feed!.id} style={{ gap: 3 }}>
-                  <View style={styles.prefRow}>
-                    <Text numberOfLines={1} style={[styles.prefLabel, { color: palette.text }]}>
-                      {x.feed!.title}
-                    </Text>
-                    <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-                      {t('stats.articleCount', { n: x.count })}
-                    </Text>
-                  </View>
-                  <View style={[styles.prefTrack, { backgroundColor: palette.surfaceAlt }]}>
-                    <View
-                      style={[
-                        styles.prefFill,
-                        {
-                          width: `${(x.count / (topFeeds[0]?.count ?? 1)) * 100}%`,
-                          backgroundColor: palette.accent,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-              ))}
-            </View>
-          )}
-
-          {/* 内容分类偏好 */}
-          <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.catPref')}</Text>
-          {catPref.length === 0 ? (
-            <Text style={{ color: palette.textFaint, fontSize: 12 }}>{t('stats.catPrefEmpty')}</Text>
-          ) : (
-            <View style={{ gap: 8 }}>
-              {catPref.map((c) => (
-                <View key={c.name} style={{ gap: 3 }}>
-                  <View style={styles.prefRow}>
-                    <Text numberOfLines={1} style={[styles.prefLabel, { color: palette.text }]}>
-                      {c.name}
-                    </Text>
-                    <Text style={{ color: palette.textMuted, fontSize: 11 }}>
-                      {Math.round(c.pct * 100)}%
-                    </Text>
-                  </View>
-                  <View style={[styles.prefTrack, { backgroundColor: palette.surfaceAlt }]}>
-                    <View
-                      style={[
-                        styles.prefFill,
-                        {
-                          width: `${Math.max(c.pct * 100, 2)}%`,
-                          backgroundColor: palette.accent,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-              ))}
-            </View>
-          )}
-
-          {/* 收藏 & 笔记倾向 */}
-          <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.savedNotePref')}</Text>
-          <View style={styles.savedRow}>
-            <View style={[styles.savedChip, { backgroundColor: palette.surfaceAlt }]}>
-              <Ionicons name="star" size={13} color={palette.accent} />
-              <Text style={{ color: palette.text, fontSize: 12 }}>
-                {t('stats.starredCount', { n: starredCount })}
+          {!persona.enough ? (
+            <View style={styles.personaEmpty}>
+              <Ionicons name="sparkles-outline" size={20} color={palette.textFaint} />
+              <Text style={{ color: palette.textMuted, fontSize: 12.5, lineHeight: 19, flex: 1 }}>
+                {t('stats.personaEmpty')}
               </Text>
             </View>
-            <View style={[styles.savedChip, { backgroundColor: palette.surfaceAlt }]}>
-              <Ionicons name="create-outline" size={13} color={palette.accent} />
-              <Text style={{ color: palette.text, fontSize: 12 }}>
-                {t('stats.noteCount', { n: noteCount })}
-              </Text>
-            </View>
-          </View>
+          ) : (
+            <>
+              {/* 画像结论：时段 · 主题 · 深度 */}
+              <View style={[styles.personaHero, { backgroundColor: palette.accentSoft }]}>
+                <Text style={[styles.personaTitle, { color: palette.text }]}>
+                  {[
+                    t(`stats.personaTime.${persona.timeKey}`),
+                    persona.topic ?? t('stats.personaTopicGeneral'),
+                    t(`stats.personaDepth.${persona.depthKey}`),
+                  ].join(' · ')}
+                </Text>
+                <Text style={[styles.personaInsight, { color: palette.textMuted }]}>
+                  {t('stats.personaInsight', {
+                    read: persona.readCount,
+                    feed: persona.topFeeds[0]?.title ?? '',
+                    pct: Math.round((persona.topFeeds[0]?.pct ?? 0) * 100),
+                    time: t(`stats.hour.${persona.timeKey}`),
+                    interaction: Math.round(persona.interactionPct * 100),
+                  })}
+                </Text>
+                <View style={styles.personaTags}>
+                  {[
+                    `#${persona.topic ?? t('stats.personaTopicGeneral')}`,
+                    t(`stats.personaBreadth.${persona.breadthKey}`),
+                    t('stats.habitStreak', { n: persona.streak }),
+                    t('stats.noteCount', { n: persona.notesInRange }),
+                  ].map((tag) => (
+                    <View
+                      key={tag}
+                      style={[styles.personaTag, { backgroundColor: palette.surface }]}
+                    >
+                      <Text style={{ color: palette.textMuted, fontSize: 10.5, fontWeight: '600' }}>
+                        {tag}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              {/* 阅读时段分布 */}
+              <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.hourDist')}</Text>
+              <View style={styles.hourRow}>
+                {persona.buckets.map((b) => {
+                  const max = Math.max(...persona.buckets.map((x) => x.count), 1);
+                  const isPeak = persona.peak?.key === b.key && b.count > 0;
+                  return (
+                    <View key={b.key} style={styles.hourCol}>
+                      <Text
+                        style={{
+                          fontSize: 9.5,
+                          height: 12,
+                          color: isPeak ? palette.accent : palette.textFaint,
+                          fontWeight: isPeak ? '800' : '500',
+                        }}
+                      >
+                        {b.count}
+                      </Text>
+                      <View style={[styles.hourTrack, { backgroundColor: palette.surfaceAlt }]}>
+                        <View
+                          style={[
+                            styles.hourFill,
+                            {
+                              height: `${Math.max((b.count / max) * 100, b.count > 0 ? 10 : 4)}%`,
+                              backgroundColor: isPeak ? palette.accent : palette.border,
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text style={{ fontSize: 9, color: palette.textFaint }}>
+                        {t(`stats.hour.${b.key}`)}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+
+              {/* 阅读习惯三格 */}
+              <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.habit')}</Text>
+              <View style={styles.habitRow}>
+                {[
+                  { value: t('stats.habitStreak', { n: persona.streak }), label: t('stats.habitStreakLabel') },
+                  { value: t('stats.habitDaily', { n: persona.dailyAvg.toFixed(1) }), label: t('stats.habitDailyLabel') },
+                  { value: t('stats.habitInteraction', { n: Math.round(persona.interactionPct * 100) }), label: t('stats.habitInteractionLabel') },
+                ].map((cell) => (
+                  <View key={cell.label} style={styles.habitCell}>
+                    <Text style={{ color: palette.text, fontSize: 15, fontWeight: '800' }}>
+                      {cell.value}
+                    </Text>
+                    <Text style={{ color: palette.textMuted, fontSize: 10.5 }}>{cell.label}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* 最爱读的来源（跟随所选范围） */}
+              <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.topFeeds')}</Text>
+              {persona.topFeeds.length === 0 ? (
+                <Text style={{ color: palette.textFaint, fontSize: 12 }}>
+                  {t('stats.topFeedsEmpty')}
+                </Text>
+              ) : (
+                <View style={{ gap: 8 }}>
+                  {persona.topFeeds.map((x) => (
+                    <View key={x.id} style={{ gap: 3 }}>
+                      <View style={styles.prefRow}>
+                        <Text numberOfLines={1} style={[styles.prefLabel, { color: palette.text }]}>
+                          {x.title}
+                        </Text>
+                        <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                          {Math.round(x.pct * 100)}% · {t('stats.articleCount', { n: x.count })}
+                        </Text>
+                      </View>
+                      <View style={[styles.prefTrack, { backgroundColor: palette.surfaceAlt }]}>
+                        <View
+                          style={[
+                            styles.prefFill,
+                            {
+                              width: `${Math.max(x.pct * 100, 2)}%`,
+                              backgroundColor: x.color ?? palette.accent,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* 内容分类偏好（跟随所选范围） */}
+              <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.catPref')}</Text>
+              {persona.catPref.length === 0 ? (
+                <Text style={{ color: palette.textFaint, fontSize: 12 }}>
+                  {t('stats.catPrefEmpty')}
+                </Text>
+              ) : (
+                <View style={{ gap: 8 }}>
+                  {persona.catPref.map((c) => (
+                    <View key={c.name} style={{ gap: 3 }}>
+                      <View style={styles.prefRow}>
+                        <Text numberOfLines={1} style={[styles.prefLabel, { color: palette.text }]}>
+                          {c.name === '__uncat__' ? t('stats.uncat') : c.name}
+                        </Text>
+                        <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                          {Math.round(c.pct * 100)}%
+                        </Text>
+                      </View>
+                      <View style={[styles.prefTrack, { backgroundColor: palette.surfaceAlt }]}>
+                        <View
+                          style={[
+                            styles.prefFill,
+                            {
+                              width: `${Math.max(c.pct * 100, 2)}%`,
+                              backgroundColor: palette.accent,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* 收藏 & 笔记倾向 */}
+              <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.savedNotePref')}</Text>
+              <View style={styles.savedRow}>
+                <View style={[styles.savedChip, { backgroundColor: palette.surfaceAlt }]}>
+                  <Ionicons name="star" size={13} color={palette.accent} />
+                  <Text style={{ color: palette.text, fontSize: 12 }}>
+                    {t('stats.starredCount', { n: persona.starredTotal })}
+                  </Text>
+                </View>
+                <View style={[styles.savedChip, { backgroundColor: palette.surfaceAlt }]}>
+                  <Ionicons name="create-outline" size={13} color={palette.accent} />
+                  <Text style={{ color: palette.text, fontSize: 12 }}>
+                    {t('stats.noteCount', { n: persona.notesInRange })}
+                  </Text>
+                </View>
+              </View>
+            </>
+          )}
         </View>
 
         {usageStats.length === 0 ? (
@@ -814,6 +923,69 @@ const styles = StyleSheet.create({
   savedRow: {
     flexDirection: 'row',
     gap: 8,
+  },
+  personaHero: {
+    borderRadius: radius.md,
+    padding: space.md + 2,
+    gap: space.sm,
+  },
+  personaTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  personaInsight: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  personaTags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  personaTag: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  personaEmpty: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+  },
+  hourRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 4,
+  },
+  hourCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+  },
+  hourTrack: {
+    width: '100%',
+    maxWidth: 30,
+    height: 52,
+    justifyContent: 'flex-end',
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  hourFill: {
+    width: '100%',
+    borderRadius: 5,
+  },
+  habitRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  habitCell: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 6,
   },
   savedChip: {
     flexDirection: 'row',

@@ -195,6 +195,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
           aiConfig: stored.aiConfig ?? EMPTY_AI,
+          // 画像时间戳兜底：旧数据里已读但缺 readAt 的文章，用首次播种时间近似
+          articles: (stored.articles ?? []).map((a) =>
+            a.read && !a.readAt ? { ...a, readAt: stored.seededAt || Date.now() } : a
+          ),
           // 标记为已评估：之后用户删光分类也不会再次播种
           categoriesSeeded: true,
           ...(needsSeed
@@ -855,7 +859,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const toggleRead = useCallback((id: string) => {
     setState((prev) => ({
       ...prev,
-      articles: prev.articles.map((a) => (a.id === id ? { ...a, read: !a.read } : a)),
+      articles: prev.articles.map((a) => {
+        if (a.id !== id) return a;
+        const read = !a.read;
+        // 画像依赖 readAt：标记已读写入时间，标回未读清掉
+        return { ...a, read, readAt: read ? Date.now() : undefined };
+      }),
     }));
   }, []);
 
@@ -925,7 +934,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const markAllRead = useCallback(() => {
     setState((prev) => ({
       ...prev,
-      articles: prev.articles.map((a) => (a.read ? a : { ...a, read: true })),
+      articles: prev.articles.map((a) => (a.read ? a : { ...a, read: true, readAt: Date.now() })),
     }));
   }, []);
 
