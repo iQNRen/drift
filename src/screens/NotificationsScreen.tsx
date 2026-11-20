@@ -112,14 +112,6 @@ export function NotificationsScreen({
               <Ionicons name="trash-outline" size={18} color={palette.textMuted} />
             </Pressable>
           ) : null}
-          <Pressable
-            onPress={onClose}
-            hitSlop={10}
-            accessibilityLabel={t('common.close')}
-            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Ionicons name="close" size={22} color={palette.text} />
-          </Pressable>
         </View>
       </View>
 
