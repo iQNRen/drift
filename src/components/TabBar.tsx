@@ -17,7 +17,7 @@ import { useI18n, type I18nKey } from '../lib/i18n';
 import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 
-export type TabKey = 'timeline' | 'feeds' | 'saved' | 'settings';
+export type TabKey = 'timeline' | 'feeds' | 'saved' | 'me';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -25,7 +25,7 @@ const TABS: { key: TabKey; labelKey: I18nKey; icon: IoniconName; activeIcon: Ion
   { key: 'timeline', labelKey: 'tab.timeline', icon: 'reader-outline', activeIcon: 'reader' },
   { key: 'feeds', labelKey: 'tab.feeds', icon: 'grid-outline', activeIcon: 'grid' },
   { key: 'saved', labelKey: 'tab.saved', icon: 'bookmark-outline', activeIcon: 'bookmark' },
-  { key: 'settings', labelKey: 'tab.settings', icon: 'options-outline', activeIcon: 'options' },
+  { key: 'me', labelKey: 'tab.me', icon: 'person-outline', activeIcon: 'person' },
 ];
 
 const ITEM_WIDTH = 96;

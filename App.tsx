@@ -19,8 +19,8 @@ import { fetchRemoteConfig, loadRemoteCfg } from './src/lib/remoteConfig';
 import { ArticleScreen } from './src/screens/ArticleScreen';
 import { AgentScreen } from './src/screens/AgentScreen';
 import { FeedsScreen } from './src/screens/FeedsScreen';
+import { MeScreen } from './src/screens/MeScreen';
 import { SavedScreen } from './src/screens/SavedScreen';
-import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TimelineScreen } from './src/screens/TimelineScreen';
 import { StoreProvider, useStore } from './src/store';
 
@@ -246,8 +246,11 @@ function Root() {
           onTabBarVisibility={handleTabBarVisibility}
         />
       ) : null}
-      {tab === 'settings' ? (
-        <SettingsScreen onAddFeed={() => setAddVisible(true)} />
+      {tab === 'me' ? (
+        <MeScreen
+          onAddFeed={() => setAddVisible(true)}
+          onTabBarVisibility={handleTabBarVisibility}
+        />
       ) : null}
 
       <TabBar

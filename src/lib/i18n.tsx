@@ -26,6 +26,12 @@ const zh = {
   'tab.feeds': '订阅源',
   'tab.saved': '收藏',
   'tab.settings': '设置',
+  'tab.me': '我的',
+
+  // 我的页
+  'me.subtitle': '个人中心',
+  'me.tagline': '你的私人阅读空间',
+  'me.settingsDetail': '外观、数据、通知与更多偏好',
 
   // 通用
   'common.cancel': '取消',
@@ -267,8 +273,6 @@ const zh = {
   'timeline.title': '时间线',
   'timeline.subtitle': '你订阅的一切，都在这里',
   'timeline.filterAll': '全部',
-  'timeline.filterUnread': '未读',
-  'timeline.filterStarred': '收藏',
   'timeline.emptyTitle': '这里很安静',
   'timeline.emptyDesc': '还没有订阅任何内容，先添加一个 RSS 源。',
   'timeline.emptyFeedsTitle': '还没有订阅源',
@@ -287,6 +291,8 @@ const zh = {
   'timeline.markAllReadConfirm': '将 {n} 篇未读全部标为已读？',
   'timeline.markAllReadTitle': '全部标为已读',
   'timeline.moreActions': '更多操作',
+  'timeline.filterUnread': '只看未读',
+  'timeline.filterStarred': '只看收藏',
   'timeline.markAllReadMessage': '将 {n} 篇未读文章标为已读，操作无法撤销。',
   'timeline.brokenFeeds': '{n} 个源刷新失败',
   'timeline.brokenFeedsTitle': '刷新失败的源',
@@ -588,6 +594,11 @@ const en: Record<I18nKey, string> = {
   'tab.feeds': 'Feeds',
   'tab.saved': 'Saved',
   'tab.settings': 'Settings',
+  'tab.me': 'Me',
+
+  'me.subtitle': 'Personal center',
+  'me.tagline': 'Your private reading space',
+  'me.settingsDetail': 'Appearance, data, notifications & more',
 
   'common.cancel': 'Cancel',
   'common.confirm': 'OK',
@@ -829,8 +840,6 @@ const en: Record<I18nKey, string> = {
   'timeline.title': 'Timeline',
   'timeline.subtitle': 'Everything you subscribed to, here',
   'timeline.filterAll': 'All',
-  'timeline.filterUnread': 'Unread',
-  'timeline.filterStarred': 'Starred',
   'timeline.emptyTitle': 'Nothing here yet',
   'timeline.emptyDesc': 'No content subscribed. Add an RSS source first.',
   'timeline.emptyFeedsTitle': 'No subscriptions yet',
@@ -849,6 +858,8 @@ const en: Record<I18nKey, string> = {
   'timeline.markAllReadConfirm': 'Mark all {n} unread as read?',
   'timeline.markAllReadTitle': 'Mark all as read',
   'timeline.moreActions': 'More actions',
+  'timeline.filterUnread': 'Show unread only',
+  'timeline.filterStarred': 'Show starred only',
   'timeline.markAllReadMessage': 'Mark {n} unread articles as read. This cannot be undone.',
   'timeline.brokenFeeds': '{n} feeds failed to refresh',
   'timeline.brokenFeedsTitle': 'Failed sources',

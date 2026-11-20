@@ -304,6 +304,7 @@ export function TimelineScreen({
                     activeIcon="mail-unread"
                     active={filter === 'unread'}
                     badge={unreadCount}
+                    label={t('timeline.filterUnread')}
                     onPress={() => {
                       setFilter(filter === 'unread' ? 'all' : 'unread');
                       resetRenderLimit();
@@ -314,6 +315,7 @@ export function TimelineScreen({
                     activeIcon="star"
                     active={filter === 'starred'}
                     badge={starredCount}
+                    label={t('timeline.filterStarred')}
                     onPress={() => {
                       setFilter(filter === 'starred' ? 'all' : 'starred');
                       resetRenderLimit();
@@ -321,6 +323,7 @@ export function TimelineScreen({
                   />
                   <IconButton
                     icon="search-outline"
+                    label={t('common.search')}
                     onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
                     active={searchOpen}
                   />
@@ -344,7 +347,12 @@ export function TimelineScreen({
                         />
                       ) : null}
                       {remoteFeatures?.showAgent !== false ? (
-                        <IconButton icon="sparkles-outline" onPress={onOpenAgent} accent />
+                        <IconButton
+                          icon="sparkles-outline"
+                          label={t('agent.title')}
+                          onPress={onOpenAgent}
+                          accent
+                        />
                       ) : null}
                       <IconButton
                         icon="qr-code-outline"

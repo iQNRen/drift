@@ -53,7 +53,14 @@ const LANGUAGES: { key: Locale; labelKey: I18nKey }[] = [
   { key: 'en', labelKey: 'settings.languageEn' },
 ];
 
-export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
+export function SettingsScreen({
+  onAddFeed,
+  onClose,
+}: {
+  onAddFeed: () => void;
+  /** 从「我的」页进入时提供，显示返回箭头并全屏覆盖 */
+  onClose?: () => void;
+}) {
   const {
     palette,
     themeMode,
@@ -105,19 +112,22 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
     ]);
   };
 
-  return (
+  const content = (
     <>
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={{
-          paddingTop: insets.top + space.xs,
+          paddingTop: onClose ? space.md : insets.top + space.xs,
           paddingBottom: 86 + insets.bottom,
         }}
       >
-      <ScreenHeader
-        eyebrow={t('settings.eyebrow')}
-        title={t('settings.title')}
-        subtitle={t('settings.subtitle')}
-      />
+      {!onClose ? (
+        <ScreenHeader
+          eyebrow={t('settings.eyebrow')}
+          title={t('settings.title')}
+          subtitle={t('settings.subtitle')}
+        />
+      ) : null}
 
       <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
         {t('settings.groupAppearance')}
@@ -429,6 +439,40 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
       <AiSettingsScreen visible={aiVisible} onClose={() => setAiVisible(false)} />
     </>
   );
+
+  if (!onClose) return content;
+
+  return (
+    <View
+      style={[
+        styles.overlay,
+        { backgroundColor: palette.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+      ]}
+    >
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Pressable
+            onPress={onClose}
+            hitSlop={10}
+            accessibilityLabel={t('common.back')}
+            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="arrow-back" size={22} color={palette.text} />
+          </Pressable>
+          <Text style={[styles.headerTitle, { color: palette.text }]}>{t('settings.title')}</Text>
+        </View>
+        <Pressable
+          onPress={onClose}
+          hitSlop={10}
+          accessibilityLabel={t('common.close')}
+          style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="close" size={22} color={palette.text} />
+        </Pressable>
+      </View>
+      {content}
+    </View>
+  );
 }
 
 function Row({
@@ -470,6 +514,35 @@ function Divider({ palette }: { palette: ReturnType<typeof useStore>['palette'] 
 }
 
 const styles = StyleSheet.create({
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.xl,
+    paddingVertical: space.md,
+  },
+  headerTitle: {
+    fontSize: typeScale.title,
+    fontWeight: '800',
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   groupLabel: {
     paddingHorizontal: space.xl,
     paddingTop: space.xl,
