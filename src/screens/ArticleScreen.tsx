@@ -4,6 +4,7 @@ import {
   Image,
   Linking,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -66,6 +67,8 @@ export function ArticleScreen({
   const [asking, setAsking] = useState(false);
   // web 端选中文字 → 记笔记
   const [selectedText, setSelectedText] = useState<string | null>(null);
+  // 记笔记浮动按钮的定位锚点（选区下方，视口坐标）
+  const [selAnchor, setSelAnchor] = useState<{ x: number; y: number } | null>(null);
   // 记笔记浮动按钮的 DOM 引用：点击按钮本身松手时会清空浏览器选区，
   // 需在 mouseup 监听里跳过按钮上的事件，避免把 selectedText 置空导致保存读不到文字
   const selectionBarRef = useRef<PressableInstance | null>(null);
@@ -142,7 +145,19 @@ export function ArticleScreen({
       if (bar && target && bar.contains(target)) return;
       const selection = window.getSelection?.();
       const text = selection?.toString().trim() ?? '';
-      setSelectedText(text.length > 0 ? text : null);
+      if (text.length > 0 && selection && selection.rangeCount > 0) {
+        const rect = selection.getRangeAt(0).getBoundingClientRect();
+        const vw = window.innerWidth || 0;
+        const vh = window.innerHeight || 0;
+        // 按钮出现在选区正下方，靠近文字；左右/上下夹紧避免超出屏幕
+        const left = Math.max(12, Math.min(rect.left, vw - 148));
+        const top = Math.min(rect.bottom + 8, vh - 56);
+        setSelectedText(text);
+        setSelAnchor({ x: left, y: top });
+      } else {
+        setSelectedText(null);
+        setSelAnchor(null);
+      }
     };
     window.addEventListener('mouseup', onMouseUp);
     return () => window.removeEventListener('mouseup', onMouseUp);
@@ -291,8 +306,22 @@ export function ArticleScreen({
   const summaryBadge = useAi ? t('article.aiGenerated') : t('article.aiLocal');
   const summaryVisible = displayPoints.length >= 2 || (aiSummary && aiLoading);
 
+  // 屏幕左缘右滑返回上一级（iOS 风格边缘手势）。
+  // 只认从左边缘开始的水平右滑，避免与 web 端选中文字的水平拖拽冲突。
+  const backPan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) =>
+          g.x0 < 80 && g.dx > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderRelease: (_e, g) => {
+          if (g.dx > 80) onClose();
+        },
+      }),
+    [onClose]
+  );
+
   return (
-    <View style={[styles.root, { backgroundColor: palette.bg }]}>
+    <View style={[styles.root, { backgroundColor: palette.bg }]} {...backPan.panHandlers}>
       <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>
         <Pressable
           onPress={onClose}
@@ -588,8 +617,8 @@ export function ArticleScreen({
         </Text>
       </ScrollView>
 
-      {/* web 选中文字 → 记笔记 */}
-      {selectedText ? (
+      {/* web 选中文字 → 记笔记（浮动在选区下方） */}
+      {selectedText && selAnchor ? (
         <Pressable
           ref={selectionBarRef}
           onPress={saveSelection}
@@ -597,7 +626,8 @@ export function ArticleScreen({
             styles.selectionBar,
             {
               backgroundColor: palette.text,
-              bottom: insets.bottom + 24,
+              left: selAnchor.x,
+              top: selAnchor.y,
               opacity: pressed ? 0.85 : 1,
             },
           ]}
@@ -807,7 +837,6 @@ const styles = StyleSheet.create({
   },
   selectionBar: {
     position: 'absolute',
-    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

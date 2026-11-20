@@ -368,7 +368,7 @@ export function AgentScreen({
                 onChangeText={setInput}
                 placeholder={listening ? t('agent.placeholderListening') : t('agent.placeholder')}
                 placeholderTextColor={palette.textFaint}
-                style={[styles.input, { color: palette.text }]}
+                style={[styles.input, { color: palette.text, outlineWidth: 0 }]}
                 returnKeyType="send"
                 onSubmitEditing={() => send()}
                 autoCorrect={false}
