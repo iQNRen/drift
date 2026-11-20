@@ -487,6 +487,11 @@ const zh = {
   'agent.micWebOnly': '语音输入目前仅在网页端可用',
   'agent.micLabel': '语音输入',
   'agent.micStopLabel': '停止语音输入',
+  'agent.imageLabel': '发送图片',
+  'agent.imagePermDenied': '需要相册权限才能发送图片',
+  'agent.imagePickFail': '选择图片失败',
+  'agent.imageReadFail': '读取图片失败',
+  'agent.imageTooLarge': '图片太大，请换一张小一点的',
   'agent.webdavNeedConfig':
     '还没配置 WebDAV。到 设置 → WebDAV 备份与恢复 里点「坚果云」，填账号和应用密码。',
   'agent.webdavNeedConfigShort': '还没配置 WebDAV。先到设置里填好坚果云地址和账号。',
@@ -971,6 +976,11 @@ const en: Record<I18nKey, string> = {
   'agent.micWebOnly': 'Voice input is only available on the web for now',
   'agent.micLabel': 'Voice input',
   'agent.micStopLabel': 'Stop voice input',
+  'agent.imageLabel': 'Send image',
+  'agent.imagePermDenied': 'Photo library permission is required to send images',
+  'agent.imagePickFail': 'Failed to pick image',
+  'agent.imageReadFail': 'Failed to read image',
+  'agent.imageTooLarge': 'Image too large, pick a smaller one',
   'agent.webdavNeedConfig':
     'WebDAV not configured. Go to Settings → WebDAV backup & restore, tap "Nutstore", and fill in the account and app password.',
   'agent.webdavNeedConfigShort':

@@ -12,7 +12,11 @@ import { startPerf } from './monitoring';
 const FREE_ENDPOINT = 'https://api.keyfreellmapi.com/v1/chat/completions';
 const FREE_MODEL = 'free-ai';
 
-type AiMessage = { role: 'system' | 'user'; content: string };
+// 多模态内容：纯文本，或 OpenAI vision 格式（text + image_url）
+type AiPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } };
+type AiMessage = { role: 'system' | 'user'; content: string | AiPart[] };
 
 /** 当前生效的第三方配置；为 null 表示用内置免费服务 */
 let currentConfig: AiConfig | null = null;
@@ -114,8 +118,18 @@ export async function aiAsk(question: string, title: string, content: string): P
   ]);
 }
 
-/** Agent 聊天：基于当前 Drift 状态，回答用户自由提问（未命中内置规则的兜底） */
-export async function agentReply(question: string, contextSummary: string): Promise<string> {
+/** Agent 聊天：基于当前 Drift 状态，回答用户自由提问（未命中内置规则的兜底）；可附带一张图片 */
+export async function agentReply(
+  question: string,
+  contextSummary: string,
+  imageData?: string
+): Promise<string> {
+  const userContent: AiMessage['content'] = imageData
+    ? [
+        { type: 'text', text: question },
+        { type: 'image_url', image_url: { url: imageData } },
+      ]
+    : question;
   return callAI([
     {
       role: 'system',
@@ -126,7 +140,7 @@ export async function agentReply(question: string, contextSummary: string): Prom
 当前 Drift 状态：
 ${contextSummary}`,
     },
-    { role: 'user', content: question },
+    { role: 'user', content: userContent },
   ]);
 }
 

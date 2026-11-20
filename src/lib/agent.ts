@@ -142,21 +142,28 @@ function summarize(ctx: AgentContext, input: string): AgentReply {
   };
 }
 
-export async function runAgent(input: string, ctx: AgentContext): Promise<AgentReply> {
+export async function runAgent(
+  input: string,
+  ctx: AgentContext,
+  imageData?: string
+): Promise<AgentReply> {
   const text = input.trim();
-  if (!text) return { text: t('agent.helpText') };
+  if (!text && !imageData) return { text: t('agent.helpText') };
   const lower = text.toLowerCase();
 
   // 自由提问兜底：交给 AI（配置了第三方服务或内置免费端点），失败回退帮助
   const aiFallback = async (): Promise<AgentReply> => {
     try {
-      const answer = await agentReply(text, contextSummary(ctx));
+      const answer = await agentReply(text || '请描述这张图片。', contextSummary(ctx), imageData);
       if (answer.trim()) return { text: answer };
     } catch {
       // 落到帮助
     }
     return { text: t('agent.helpText') };
   };
+
+  // 携带图片时无法走内置文本规则，直接交给 AI 理解
+  if (imageData) return aiFallback();
 
   if (/(帮助|你能做什么|怎么用|help)/.test(lower)) {
     return { text: t('agent.helpText') };

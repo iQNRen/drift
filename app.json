@@ -44,6 +44,12 @@
     "plugins": [
       "expo-camera",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Drift 需要访问相册，以便你发送图片给 AI 助手。"
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,9 +13,11 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AgentArticleRef, AgentContext } from '../lib/agent';
 import { AGENT_QUICK, runAgent } from '../lib/agent';
+import { RichText } from '../components/RichText';
 import { useI18n, type I18nKey } from '../lib/i18n';
 import { downloadBackup, loadWebDavConfig, uploadBackup } from '../lib/webdav';
 import { useStore } from '../store';
@@ -26,6 +29,7 @@ type AgentMsg = {
   text: string;
   ts: number;
   articles?: AgentArticleRef[];
+  image?: string;
 };
 
 // 极简 Web Speech API 类型（仅声明用到的成员，避免引入完整 DOM 类型）
@@ -95,23 +99,25 @@ export function AgentScreen({
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
+  const [welcomeTs] = useState(() => Date.now());
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const recogRef = useRef<SpeechRecognitionLike | null>(null);
 
-  useEffect(() => {
-    if (!visible) return;
-    setMessages((prev) =>
-      prev.length > 0
-        ? prev
-        : [{ id: 'welcome', role: 'agent', text: t('agent.welcomeText'), ts: Date.now() }]
-    );
-  }, [visible]);
+  // 欢迎语用派生值注入（避免 effect 内同步 setState）：无消息时展示欢迎卡片
+  const welcomeMsg = useMemo<AgentMsg>(
+    () => ({ id: 'welcome', role: 'agent', text: t('agent.welcomeText'), ts: welcomeTs }),
+    [t, welcomeTs]
+  );
+  const displayMessages = useMemo(
+    () => (messages.length === 0 ? [welcomeMsg] : messages),
+    [messages, welcomeMsg]
+  );
 
   useEffect(() => {
     if (!visible) return;
     const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
     return () => clearTimeout(timer);
-  }, [visible, messages.length, busy]);
+  }, [visible, displayMessages.length, busy]);
 
   // 关闭时停掉语音识别
   useEffect(() => {
@@ -121,7 +127,8 @@ export function AgentScreen({
       } catch {
         // noop
       }
-      setListening(false);
+      const timer = setTimeout(() => setListening(false), 0);
+      return () => clearTimeout(timer);
     }
   }, [visible]);
 
@@ -155,11 +162,67 @@ export function AgentScreen({
     const content = (raw ?? input).trim();
     if (!content || busy) return;
     setInput('');
+    // eslint-disable-next-line react-hooks/purity -- 事件回调内生成时间戳是合理副作用
     const stamp = Date.now();
     setMessages((prev) => [...prev, { id: `u${stamp}`, role: 'user', text: content, ts: stamp }]);
     setBusy(true);
     try {
       const reply = await runAgent(content, ctx);
+      setMessages((prev) => [
+        ...prev,
+        { id: `a${stamp}`, role: 'agent', ts: Date.now(), ...reply },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { id: `e${stamp}`, role: 'agent', ts: Date.now(), text: t('agent.error') },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pickAndSendImage = async () => {
+    if (busy) return;
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      showToast(t('agent.imagePermDenied'));
+      return;
+    }
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.7,
+        base64: true,
+      });
+    } catch {
+      showToast(t('agent.imagePickFail'));
+      return;
+    }
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    if (!asset.base64) {
+      showToast(t('agent.imageReadFail'));
+      return;
+    }
+    if (asset.base64.length > 4_000_000) {
+      showToast(t('agent.imageTooLarge'));
+      return;
+    }
+    const mime = asset.mimeType ?? 'image/jpeg';
+    const dataUrl = `data:${mime};base64,${asset.base64}`;
+    const text = input.trim();
+    setInput('');
+    // eslint-disable-next-line react-hooks/purity -- 事件回调内生成时间戳是合理副作用
+    const stamp = Date.now();
+    setMessages((prev) => [
+      ...prev,
+      { id: `u${stamp}`, role: 'user', text: text || '📷', ts: stamp, image: dataUrl },
+    ]);
+    setBusy(true);
+    try {
+      const reply = await runAgent(text || '请描述这张图片。', ctx, dataUrl);
       setMessages((prev) => [
         ...prev,
         { id: `a${stamp}`, role: 'agent', ts: Date.now(), ...reply },
@@ -221,7 +284,7 @@ export function AgentScreen({
     setListening(false);
   };
 
-  const onlyWelcome = messages.length <= 1;
+  const onlyWelcome = displayMessages.length <= 1;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -285,7 +348,7 @@ export function AgentScreen({
               {onlyWelcome ? (
                 <WelcomeCard palette={palette} />
               ) : (
-                messages.map((message) => (
+                displayMessages.map((message) => (
                   <Bubble
                     key={message.id}
                     message={message}
@@ -344,6 +407,18 @@ export function AgentScreen({
                 },
               ]}
             >
+              <Pressable
+                onPress={pickAndSendImage}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('agent.imageLabel')}
+                style={({ pressed }) => [
+                  styles.micButton,
+                  { opacity: pressed || busy ? 0.7 : 1 },
+                ]}
+              >
+                <Ionicons name="image-outline" size={18} color={palette.textMuted} />
+              </Pressable>
               <Pressable
                 onPress={listening ? stopListening : startListening}
                 hitSlop={8}
@@ -476,15 +551,33 @@ function Bubble({
             },
           ]}
         >
-          <Text
-            style={{
-              color: isUser ? palette.accentText : palette.text,
-              fontSize: 13,
-              lineHeight: 20,
-            }}
-          >
-            {message.text}
-          </Text>
+          {isUser ? (
+            <>
+              {message.image ? (
+                <Image source={{ uri: message.image }} style={styles.userImage} resizeMode="cover" />
+              ) : null}
+              {message.text ? (
+                <Text
+                  style={[
+                    styles.msgText,
+                    {
+                      color: palette.accentText,
+                      backgroundColor: message.image ? 'rgba(0,0,0,0.22)' : 'transparent',
+                    },
+                  ]}
+                >
+                  {message.text}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <RichText
+              text={message.text}
+              textColor={palette.text}
+              mutedColor={palette.textMuted}
+              accentColor={palette.accent}
+            />
+          )}
         </View>
       </View>
 
@@ -658,10 +751,28 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   bubble: {
+    maxWidth: '100%',
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  msgText: {
+    fontSize: 13,
+    lineHeight: 20,
+    flexShrink: 1,
+    ...({ wordBreak: 'break-word' } as any),
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  userImage: {
+    width: 150,
+    height: 150,
+    borderRadius: 10,
+    marginBottom: 4,
+    backgroundColor: 'rgba(127,127,127,0.2)',
   },
   timeLabel: {
     fontSize: 9.5,
