@@ -1217,6 +1217,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       recordArticleRead,
       recordRefresh,
       setAutoHideTabBar,
+      setAccentColor,
       setAiSummary,
       setAiConfig,
       state.readerFont,
