@@ -136,7 +136,10 @@ export function AboutScreen({
                   palette={palette}
                   label={t('settings.updateCheck')}
                   value={`${t('settings.updateVersion')} ${version}`}
-                  onPress={runUpdateCheck}
+                  onPress={() => {
+                    onClose();
+                    runUpdateCheck();
+                  }}
                   valueColor={palette.accent}
                 />
                 <Divider palette={palette} />
@@ -144,7 +147,10 @@ export function AboutScreen({
                   palette={palette}
                   label={t('settings.feedback')}
                   value="GitHub ›"
-                  onPress={() => onOpenFeedback?.()}
+                  onPress={() => {
+                    onClose();
+                    onOpenFeedback?.();
+                  }}
                   valueColor={palette.accent}
                 />
               </View>
