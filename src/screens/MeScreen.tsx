@@ -6,7 +6,7 @@ import Constants from 'expo-constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Tip } from '../components/Tip';
 import { useI18n } from '../lib/i18n';
-import { computeStreak } from '../lib/persona';
+import { computePersona, computeStreak } from '../lib/persona';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
@@ -23,7 +23,7 @@ export function MeScreen({
   onAddFeed: () => void;
   onTabBarVisibility?: (hidden: boolean) => void;
 }) {
-  const { palette, articles, feeds, notes, usageStats } = useStore();
+  const { palette, articles, feeds, categories, notes, usageStats } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -36,7 +36,7 @@ export function MeScreen({
   const appName = Constants.expoConfig?.name ?? 'drift';
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
-  // 身份卡的实时阅读数据
+  // 身份卡的实时阅读数据 + 全量画像（身份卡与统计页共用同一引擎）
   const readTotal = articles.filter((a) => a.read).length;
   const unread = articles.length - readTotal;
   const starred = articles.filter((a) => a.starred).length;
@@ -49,6 +49,28 @@ export function MeScreen({
     () => computeStreak(usageStats, todayKey),
     [usageStats, todayKey]
   );
+  // 当天 23:59:59，从 todayKey 推导（纯函数，避免渲染期取系统时间）
+  const endOfToday = useMemo(() => new Date(`${todayKey}T23:59:59`).getTime(), [todayKey]);
+  const persona = useMemo(
+    () =>
+      computePersona({
+        articles,
+        feeds,
+        categories,
+        notes,
+        usageStats,
+        startMs: 0,
+        endMs: endOfToday,
+        todayKey,
+      }),
+    [articles, feeds, categories, notes, usageStats, endOfToday, todayKey]
+  );
+  const personaIcon =
+    !persona.enough
+      ? 'person'
+      : persona.timeKey === 'night' || persona.timeKey === 'evening'
+        ? 'moon'
+        : 'sunny';
 
   return (
     <>
@@ -81,7 +103,7 @@ export function MeScreen({
           }
         />
 
-        {/* 阅读身份卡：实时数据 + 点按直达使用统计 */}
+        {/* 阅读身份卡：画像即身份；点按看完整统计 */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('stats.title')}
@@ -96,11 +118,26 @@ export function MeScreen({
           ]}
         >
           <View style={[styles.avatar, { backgroundColor: palette.accentSoft }]}>
-            <Ionicons name="person" size={26} color={palette.accent} />
+            <Ionicons
+              name={personaIcon as keyof typeof Ionicons.glyphMap}
+              size={26}
+              color={palette.accent}
+            />
           </View>
           <View style={{ flex: 1, gap: 5 }}>
             <View style={styles.nameRow}>
-              <Text style={[styles.appName, { color: palette.text }]}>{appName}</Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.personaTitle, { color: palette.text }]}
+              >
+                {persona.enough
+                  ? [
+                      t(`stats.personaTime.${persona.timeKey}`),
+                      persona.topic ?? t('stats.personaTopicGeneral'),
+                      t(`stats.personaDepth.${persona.depthKey}`),
+                    ].join(' · ')
+                  : appName}
+              </Text>
               <Text
                 style={[
                   styles.versionChip,
@@ -111,7 +148,9 @@ export function MeScreen({
               </Text>
             </View>
             <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 12 }}>
-              {t('me.readingSummary', { feeds: feeds.length, read: readTotal, unread })}
+              {persona.enough
+                ? t('me.readingSummary', { feeds: feeds.length, read: readTotal, unread })
+                : t('me.tagline')}
             </Text>
             <View style={styles.chipRow}>
               <View style={[styles.miniChip, { backgroundColor: palette.accentSoft }]}>
@@ -141,6 +180,23 @@ export function MeScreen({
         <View
           style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}
         >
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setStatsOpen(true)}
+            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <View style={[styles.rowIcon, { backgroundColor: palette.surfaceAlt }]}>
+              <Ionicons name="stats-chart-outline" size={16} color={palette.accent} />
+            </View>
+            <View style={styles.rowMain}>
+              <Text style={[styles.rowTitle, { color: palette.text }]}>{t('stats.title')}</Text>
+              <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
+                {t('settings.statsDetail')}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
+          </Pressable>
+          <View style={[styles.divider, { backgroundColor: palette.border }]} />
           <Pressable
             accessibilityRole="button"
             onPress={() => setSettingsOpen(true)}
@@ -285,6 +341,11 @@ const styles = StyleSheet.create({
   },
   appName: {
     fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  personaTitle: {
+    fontSize: 16,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
