@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
@@ -137,12 +137,22 @@ export function MeScreen({
         </View>
       </ScrollView>
 
-      {/* 从「我的」进入的设置/统计/扫码/关于：全屏覆盖 + 返回箭头 */}
+      {/* 从「我的」进入的设置/统计/扫码/关于：全屏 Modal（RN Modal 天然盖住底部 TabBar） */}
       {settingsOpen ? (
-        <SettingsScreen onAddFeed={onAddFeed} onClose={() => setSettingsOpen(false)} />
+        <FullScreenModal visible onClose={() => setSettingsOpen(false)}>
+          <SettingsScreen onAddFeed={onAddFeed} onClose={() => setSettingsOpen(false)} />
+        </FullScreenModal>
       ) : null}
-      {statsOpen ? <StatsScreen visible onClose={() => setStatsOpen(false)} /> : null}
-      {migrateOpen ? <MigrateScreen visible onClose={() => setMigrateOpen(false)} /> : null}
+      {statsOpen ? (
+        <FullScreenModal visible onClose={() => setStatsOpen(false)}>
+          <StatsScreen visible onClose={() => setStatsOpen(false)} />
+        </FullScreenModal>
+      ) : null}
+      {migrateOpen ? (
+        <FullScreenModal visible onClose={() => setMigrateOpen(false)}>
+          <MigrateScreen visible onClose={() => setMigrateOpen(false)} />
+        </FullScreenModal>
+      ) : null}
       {aboutOpen ? (
         <AboutScreen
           visible
@@ -154,8 +164,30 @@ export function MeScreen({
           }}
         />
       ) : null}
-      {feedbackOpen ? <FeedbackScreen visible onClose={() => setFeedbackOpen(false)} /> : null}
+      {feedbackOpen ? (
+        <FullScreenModal visible onClose={() => setFeedbackOpen(false)}>
+          <FeedbackScreen visible onClose={() => setFeedbackOpen(false)} />
+        </FullScreenModal>
+      ) : null}
     </>
+  );
+}
+
+/** 全屏覆盖 Modal：RN Modal 渲染在最顶层，盖住底部 TabBar（非 tab 页面不显示 tabbar） */
+function FullScreenModal({
+  visible,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const { palette } = useStore();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={[styles.fullScreen, { backgroundColor: palette.bg }]}>{children}</View>
+    </Modal>
   );
 }
 
@@ -223,5 +255,8 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: StyleSheet.hairlineWidth,
+  },
+  fullScreen: {
+    flex: 1,
   },
 });
