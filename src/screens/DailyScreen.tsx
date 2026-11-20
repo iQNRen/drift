@@ -122,14 +122,6 @@ export function DailyScreen({
           </Pressable>
           <Text style={[styles.headerTitle, { color: palette.text }]}>{t('daily.title')}</Text>
         </View>
-        <Pressable
-          onPress={onClose}
-          hitSlop={10}
-          accessibilityLabel={t('common.close')}
-          style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Ionicons name="close" size={22} color={palette.text} />
-        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
