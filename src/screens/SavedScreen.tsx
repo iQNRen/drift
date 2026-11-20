@@ -21,6 +21,7 @@ import { SwipeableRow } from '../components/SwipeableRow';
 import { relativeTime } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
+import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
 import type { Article, Note, TrashItem } from '../types';
@@ -183,7 +184,27 @@ export function SavedScreen({
       ListHeaderComponent={
         <View>
           <PullToRefreshIndicator pull={webPull.pull} refreshing={refreshing} />
-          <ScreenHeader eyebrow={t('saved.eyebrow')} title={t('saved.title')} subtitle={subtitle} />
+          <ScreenHeader
+            eyebrow={t('saved.eyebrow')}
+            title={t('saved.title')}
+            subtitle={subtitle}
+            right={
+              tab === 'trash' && trash.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('saved.clearTrash')}
+                  {...webTitle(t('saved.clearTrash'))}
+                  onPress={confirmClearTrash}
+                  style={({ pressed }) => [styles.headerClearBtn, { opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Ionicons name="trash-bin-outline" size={15} color={palette.danger} />
+                  <Text style={[styles.headerClearText, { color: palette.danger }]}>
+                    {t('saved.clearTrash')}
+                  </Text>
+                </Pressable>
+              ) : undefined
+            }
+          />
           <View style={[styles.segRow, { backgroundColor: palette.surfaceAlt }]}>
             {(
               [
@@ -320,18 +341,6 @@ export function SavedScreen({
                 </View>
               ) : null}
             </View>
-          ) : null}
-          {tab === 'trash' && trash.length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={confirmClearTrash}
-              style={({ pressed }) => [styles.clearTrashBtn, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Ionicons name="trash-bin-outline" size={14} color={palette.danger} />
-              <Text style={[styles.clearTrashText, { color: palette.danger }]}>
-                {t('saved.clearTrash')}
-              </Text>
-            </Pressable>
           ) : null}
           <View style={{ height: space.md }} />
         </View>
@@ -732,15 +741,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  clearTrashBtn: {
+  headerClearBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     gap: 4,
-    marginHorizontal: space.xl,
-    marginTop: space.md,
+    paddingVertical: 4,
   },
-  clearTrashText: {
+  headerClearText: {
     fontSize: 12,
     fontWeight: '600',
   },
