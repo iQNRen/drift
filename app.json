@@ -40,6 +40,16 @@
         "projectId": "71cbaf8b-31fb-4ac1-ad0f-af3fe64e8997"
       }
     },
-    "owner": "qnrs"
+    "owner": "qnrs",
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": ["arm64-v8a", "armeabi-v7a"]
+          }
+        }
+      ]
+    ]
   }
 }
