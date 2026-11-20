@@ -20,7 +20,15 @@ import { loadState, saveState } from './lib/storage';
 import type { MigratePayload } from './lib/migrate';
 import type { BackupPayload } from './lib/webdav-core';
 import type { RemoteConfig } from './lib/remoteConfig';
-import { darkPalette, FEED_COLORS, lightPalette, type Palette, type ThemeMode } from './theme';
+import {
+  accentTextOn,
+  darkPalette,
+  FEED_COLORS,
+  isValidHex,
+  lightPalette,
+  type Palette,
+  type ThemeMode,
+} from './theme';
 import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem, UsageStat } from './types';
 
 const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
@@ -35,6 +43,8 @@ type StoreValue = {
   articles: Article[];
   categories: Category[];
   notes: Note[];
+  /** 当前自定义强调色，null = 跟随主题 */
+  accentColor: string | null;
   dailyReports: DailyReport[];
   notifications: AppNotification[];
   plugins: Plugin[];
@@ -80,6 +90,7 @@ type StoreValue = {
   recordArticleRead: () => void;
   recordRefresh: () => void;
   setAutoHideTabBar: (value: boolean) => void;
+  setAccentColor: (hex: string | null) => void;
   setAiSummary: (value: boolean) => void;
   setAiConfig: (config: AiConfig) => void;
   refreshAll: () => Promise<void>;
@@ -191,6 +202,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           notifyChannels: stored.notifyChannels ?? [],
           trash: stored.trash ?? [],
           usageStats: stored.usageStats ?? [],
+          accentColor: stored.accentColor,
           noteCategories: stored.noteCategories ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
@@ -231,13 +243,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const isDark = state.themeMode === 'system' ? scheme === 'dark' : state.themeMode === 'dark';
   const basePalette = isDark ? darkPalette : lightPalette;
-  const palette = useMemo(
-    () =>
-      Object.keys(themeOverrides).length > 0
-        ? { ...basePalette, ...themeOverrides }
-        : basePalette,
-    [basePalette, themeOverrides]
-  );
+  const accentOverride = isValidHex(state.accentColor)
+    ? (state.accentColor as string)
+    : null;
+  const palette = useMemo(() => {
+    let next = basePalette;
+    if (accentOverride) {
+      // 强调色三件套一起换：主色、浅底（按主题给不同透明度）、底上的文字色
+      next = {
+        ...basePalette,
+        accent: accentOverride,
+        accentSoft: accentOverride + (isDark ? '2E' : '1E'),
+        accentText: accentTextOn(accentOverride),
+      };
+    }
+    if (Object.keys(themeOverrides).length > 0) next = { ...next, ...themeOverrides };
+    return next;
+  }, [basePalette, accentOverride, isDark, themeOverrides]);
 
   // 按天累加使用统计（保留最近 366 天，超出丢弃最旧）
   const bumpUsage = useCallback(
@@ -1056,6 +1078,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, autoHideTabBar: value }));
   }, []);
 
+  const setAccentColor = useCallback((hex: string | null) => {
+    setState((prev) => ({ ...prev, accentColor: hex ?? undefined }));
+  }, []);
+
   const setAiSummary = useCallback((value: boolean) => {
     setState((prev) => ({ ...prev, aiSummary: value }));
   }, []);
@@ -1081,6 +1107,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       notifications: state.notifications ?? [],
       plugins: state.plugins ?? [],
       autoHideTabBar: state.autoHideTabBar ?? true,
+      accentColor: state.accentColor ?? null,
       aiSummary: state.aiSummary ?? false,
       aiConfig: state.aiConfig ?? EMPTY_AI,
       themeMode: state.themeMode,
@@ -1122,6 +1149,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       recordArticleRead,
       recordRefresh,
       setAutoHideTabBar,
+      setAccentColor,
       setAiSummary,
       setAiConfig,
       refreshAll,
@@ -1166,6 +1194,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.activeAgentSessionId,
       state.notifyChannels,
       state.autoHideTabBar,
+      state.accentColor,
       state.aiSummary,
       state.aiConfig,
       state.themeMode,

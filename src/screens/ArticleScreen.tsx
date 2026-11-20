@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -47,7 +47,7 @@ export function ArticleScreen({
   articleId: string;
   onClose: () => void;
 }) {
-  const { articles, feeds, palette, readerFont, toggleStar, addNote, aiSummary, showToast } =
+  const { articles, feeds, notes, palette, readerFont, toggleStar, addNote, aiSummary, showToast } =
     useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -191,6 +191,21 @@ export function ArticleScreen({
       });
   }, [paragraphs, translation]);
 
+  // 已记笔记的句子：正文中用强调色下划线标出，方便回看
+  const articleNotes = useMemo(
+    () => notes.filter((n) => n.articleId === articleId),
+    [notes, articleId]
+  );
+  const noteHit = useCallback(
+    (text: string) =>
+      articleNotes.find((n) => {
+        const marked = n.text.trim();
+        // 至少 8 个字才匹配，避免短句误标
+        return marked.length >= 8 && text.includes(marked);
+      }),
+    [articleNotes]
+  );
+
   if (!article) return null;
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -272,6 +287,27 @@ export function ArticleScreen({
         showToast(t('article.noteSaved'));
       },
     });
+  };
+
+  // 段落正文：命中已记笔记的句子时，拆成 [前缀, 下划线标注, 后缀] 三段渲染
+  const renderParagraphBody = (text: string) => {
+    const hit = noteHit(text);
+    const marked = hit ? hit.text.trim() : '';
+    const idx = marked ? text.indexOf(marked) : -1;
+    const baseStyle = [
+      styles.paragraph,
+      { color: palette.text, fontSize: font.body, lineHeight: font.line },
+    ];
+    if (idx < 0) {
+      return <Text style={baseStyle}>{text}</Text>;
+    }
+    return (
+      <Text style={baseStyle}>
+        {text.slice(0, idx)}
+        <Text style={[styles.markedText, { color: palette.accent }]}>{marked}</Text>
+        {text.slice(idx + marked.length)}
+      </Text>
+    );
   };
 
   const openAsk = () => {
@@ -611,21 +647,14 @@ export function ArticleScreen({
                 />
               ) : block.kind === 'video' || block.kind === 'iframe' ? (
                 <MediaBlock key={index} kind={block.kind} url={block.url} palette={palette} />
-              ) : (
+                ) : (
                 <Pressable
                   key={index}
                   delayLongPress={350}
                   onLongPress={() => openNoteSheet(block.text)}
                   style={({ pressed }) => [{ opacity: pressed ? 0.75 : 1 }]}
                 >
-                  <Text
-                    style={[
-                      styles.paragraph,
-                      { color: palette.text, fontSize: font.body, lineHeight: font.line },
-                    ]}
-                  >
-                    {block.text}
-                  </Text>
+                  {renderParagraphBody(block.text)}
                   {block.translated ? (
                     <Text
                       style={[
@@ -1128,6 +1157,9 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 4 / 3,
     borderRadius: radius.md,
+  },
+  markedText: {
+    textDecorationLine: 'underline',
   },
   translatedNote: {
     marginTop: space.sm,

@@ -177,6 +177,8 @@ export type AppState = {
   categories?: Category[];
   notes?: Note[];
   autoHideTabBar?: boolean;
+  /** 自定义强调色（hex，null/缺省 = 跟随主题默认） */
+  accentColor?: string;
   /** 是否开启 AI 总结（文章要点由 AI 生成，失败回退本地） */
   aiSummary?: boolean;
   /** 第三方 OpenAI 兼容 AI 服务配置；未配置则用内置免费端点 */

@@ -93,3 +93,19 @@ export const FEED_COLORS = [
 
 /** web 端 TextInput 聚焦时浏览器会叠一圈自适应描边，叠在容器边框上非常难看，统一去掉 */
 export const noFocusRing = { outline: 'none' } as unknown as ViewStyle;
+
+/** 自定义强调色上的文字：亮色底配深字，深色底配白字 */
+export function accentTextOn(hex: string): string {
+  const clean = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#FFFFFF';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.62 ? '#161513' : '#FFFFFF';
+}
+
+/** 合法 hex 校验（6 位） */
+export function isValidHex(hex: string | undefined | null): boolean {
+  return !!hex && /^#[0-9a-fA-F]{6}$/.test(hex);
+}

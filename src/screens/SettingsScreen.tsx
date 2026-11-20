@@ -25,7 +25,7 @@ import { AgentBridgeScreen } from './AgentBridgeScreen';
 import { useI18n, type I18nKey, type Locale } from '../lib/i18n';
 import { buildOpml } from '../lib/opml';
 import { useStore } from '../store';
-import { radius, space, typeScale } from '../theme';
+import { accentTextOn, FEED_COLORS, radius, space, typeScale } from '../theme';
 import type { ThemeMode } from '../theme';
 import type { ReaderFont } from '../types';
 
@@ -68,6 +68,8 @@ export function SettingsScreen({
     feeds,
     autoHideTabBar,
     setAutoHideTabBar,
+    accentColor,
+    setAccentColor,
     aiSummary,
     setAiSummary,
     aiConfig,
@@ -240,6 +242,45 @@ export function SettingsScreen({
                   >
                     {t(item.labelKey)}
                   </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        <Divider palette={palette} />
+        {/* 强调色：跟随主题 + 8 个预设色，全局生效 */}
+        <View style={styles.row}>
+          <View style={styles.rowMain}>
+            <Text style={[styles.rowTitle, { color: palette.text }]}>
+              {t('settings.accentColor')}
+            </Text>
+            <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
+              {t('settings.accentColorDesc')}
+            </Text>
+          </View>
+          <View style={styles.swatchRow}>
+            {[
+              { key: null as string | null, color: palette.accent, label: t('settings.accentDefault') },
+              ...FEED_COLORS.map((c) => ({ key: c as string | null, color: c, label: c })),
+            ].map((swatch) => {
+              const selected = swatch.key === null ? !accentColor : accentColor === swatch.key;
+              return (
+                <Pressable
+                  key={swatch.label}
+                  accessibilityRole="button"
+                  accessibilityLabel={swatch.label}
+                  accessibilityState={{ selected }}
+                  onPress={() => setAccentColor(swatch.key)}
+                  style={[
+                    styles.swatch,
+                    selected && { borderColor: palette.text, borderWidth: 2 },
+                  ]}
+                >
+                  <View style={[styles.swatchDot, { backgroundColor: swatch.color }]}>
+                    {selected ? (
+                      <Ionicons name="checkmark" size={12} color={accentTextOn(swatch.color)} />
+                    ) : null}
+                  </View>
                 </Pressable>
               );
             })}
@@ -547,6 +588,26 @@ const styles = StyleSheet.create({
   rowMain: {
     flex: 1,
     gap: 2,
+  },
+  swatchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: space.sm,
+  },
+  swatch: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   rowTitle: {
     fontSize: 14.5,
