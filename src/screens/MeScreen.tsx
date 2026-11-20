@@ -4,9 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { Tip } from '../components/Tip';
 import { useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
-import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
 import { AboutScreen } from './AboutScreen';
@@ -50,18 +50,19 @@ export function MeScreen({
           title={t('tab.me')}
           subtitle={t('me.subtitle')}
           right={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('settings.migrateScan')}
-              {...webTitle(t('settings.migrateScan'))}
-              onPress={() => setMigrateOpen(true)}
-              style={({ pressed }) => [
-                styles.headerIcon,
-                { backgroundColor: palette.surface, borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
-              ]}
-            >
-              <Ionicons name="qr-code-outline" size={17} color={palette.text} />
-            </Pressable>
+            <Tip label={t('settings.migrateScan')}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('settings.migrateScan')}
+                onPress={() => setMigrateOpen(true)}
+                style={({ pressed }) => [
+                  styles.headerIcon,
+                  { backgroundColor: palette.surface, borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Ionicons name="qr-code-outline" size={17} color={palette.text} />
+              </Pressable>
+            </Tip>
           }
         />
 

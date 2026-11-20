@@ -22,10 +22,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetState } from '../components/ActionSheet';
 import { FeedAvatar } from '../components/FeedAvatar';
 import { MediaBlock } from '../components/MediaBlock';
+import { Tip } from '../components/Tip';
 import { aiAsk, aiSummarize } from '../lib/ai';
 import { fullDate, readingMinutes } from '../lib/format';
 import { useI18n } from '../lib/i18n';
-import { webTitle } from '../lib/webTitle';
 import { extractKeyPoints } from '../lib/summarize';
 import { isMostlyChinese, translateParagraphs, translateToChinese } from '../lib/translate';
 import { startSpeaking, stopSpeaking } from '../lib/tts';
@@ -387,86 +387,90 @@ export function ArticleScreen({
         </Pressable>
         <MetaSource feed={feed} palette={palette} />
         <View style={styles.topActions}>
-          <Pressable
-            onPress={toggleSpeaking}
-            accessibilityRole="button"
-            {...webTitle(speaking ? t('article.stopListen') : t('article.listen'))}
-            accessibilityLabel={speaking ? t('article.stopListen') : t('article.listen')}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.roundButton,
-              {
-                backgroundColor: speaking ? palette.accentSoft : palette.surface,
-                borderColor: speaking ? palette.accent : palette.border,
-                opacity: pressed ? 0.65 : 1,
-              },
-            ]}
-          >
-            <Ionicons
-              name={speaking ? 'stop' : 'volume-medium-outline'}
-              size={17}
-              color={speaking ? palette.accent : palette.text}
-            />
-          </Pressable>
-          <Pressable
-            onPress={toggleTranslation}
-            accessibilityRole="button"
-            {...webTitle(translation ? t('article.original') : t('article.translate'))}
-            accessibilityLabel={translation ? t('article.original') : t('article.translate')}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.roundButton,
-              {
-                backgroundColor: translation ? palette.accentSoft : palette.surface,
-                borderColor: translation ? palette.accent : palette.border,
-                opacity: pressed ? 0.65 : 1,
-              },
-            ]}
-          >
-            {translating ? (
-              <ActivityIndicator size="small" color={palette.accent} />
-            ) : (
+          <Tip label={speaking ? t('article.stopListen') : t('article.listen')}>
+            <Pressable
+              onPress={toggleSpeaking}
+              accessibilityRole="button"
+              accessibilityLabel={speaking ? t('article.stopListen') : t('article.listen')}
+              hitSlop={10}
+              style={({ pressed }) => [
+                styles.roundButton,
+                {
+                  backgroundColor: speaking ? palette.accentSoft : palette.surface,
+                  borderColor: speaking ? palette.accent : palette.border,
+                  opacity: pressed ? 0.65 : 1,
+                },
+              ]}
+            >
               <Ionicons
-                name={translation ? 'language' : 'language-outline'}
+                name={speaking ? 'stop' : 'volume-medium-outline'}
                 size={17}
-                color={translation ? palette.accent : palette.text}
+                color={speaking ? palette.accent : palette.text}
               />
-            )}
-          </Pressable>
-          <Pressable
-            onPress={shareArticle}
-            {...webTitle(t('article.share'))}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.roundButton,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.border,
-                opacity: pressed ? 0.65 : 1,
-              },
-            ]}
-          >
-            <Ionicons name="share-outline" size={17} color={palette.text} />
-          </Pressable>
-          <Pressable
-            onPress={() => toggleStar(article.id)}
-            {...webTitle(article.starred ? t('article.unstarred') : t('article.starred'))}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.roundButton,
-              {
-                backgroundColor: article.starred ? palette.accentSoft : palette.surface,
-                borderColor: article.starred ? palette.accent : palette.border,
-                opacity: pressed ? 0.65 : 1,
-              },
-            ]}
-          >
-            <Ionicons
-              name={article.starred ? 'star' : 'star-outline'}
-              size={17}
-              color={article.starred ? palette.accent : palette.text}
-            />
-          </Pressable>
+            </Pressable>
+          </Tip>
+          <Tip label={translation ? t('article.original') : t('article.translate')}>
+            <Pressable
+              onPress={toggleTranslation}
+              accessibilityRole="button"
+              accessibilityLabel={translation ? t('article.original') : t('article.translate')}
+              hitSlop={10}
+              style={({ pressed }) => [
+                styles.roundButton,
+                {
+                  backgroundColor: translation ? palette.accentSoft : palette.surface,
+                  borderColor: translation ? palette.accent : palette.border,
+                  opacity: pressed ? 0.65 : 1,
+                },
+              ]}
+            >
+              {translating ? (
+                <ActivityIndicator size="small" color={palette.accent} />
+              ) : (
+                <Ionicons
+                  name={translation ? 'language' : 'language-outline'}
+                  size={17}
+                  color={translation ? palette.accent : palette.text}
+                />
+              )}
+            </Pressable>
+          </Tip>
+          <Tip label={t('article.share')}>
+            <Pressable
+              onPress={shareArticle}
+              hitSlop={10}
+              style={({ pressed }) => [
+                styles.roundButton,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  opacity: pressed ? 0.65 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="share-outline" size={17} color={palette.text} />
+            </Pressable>
+          </Tip>
+          <Tip label={article.starred ? t('article.unstarred') : t('article.starred')}>
+            <Pressable
+              onPress={() => toggleStar(article.id)}
+              hitSlop={10}
+              style={({ pressed }) => [
+                styles.roundButton,
+                {
+                  backgroundColor: article.starred ? palette.accentSoft : palette.surface,
+                  borderColor: article.starred ? palette.accent : palette.border,
+                  opacity: pressed ? 0.65 : 1,
+                },
+              ]}
+            >
+              <Ionicons
+                name={article.starred ? 'star' : 'star-outline'}
+                size={17}
+                color={article.starred ? palette.accent : palette.text}
+              />
+            </Pressable>
+          </Tip>
         </View>
       </View>
 

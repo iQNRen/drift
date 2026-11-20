@@ -14,7 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n, type I18nKey } from '../lib/i18n';
-import { webTitle } from '../lib/webTitle';
+import { Tip } from './Tip';
 import { useStore } from '../store';
 
 export type TabKey = 'timeline' | 'feeds' | 'saved' | 'me';
@@ -167,49 +167,49 @@ export function TabBar({
             const isActive = tab.key === active;
             const badge = badges?.[tab.key] ?? 0;
             return (
-              <Pressable
-                key={tab.key}
-                accessibilityRole="tab"
-                {...webTitle(t(tab.labelKey))}
-                accessibilityLabel={
-                  badge > 0 && !isActive
-                    ? `${t(tab.labelKey)}（${badge > 99 ? '99+' : badge}）`
-                    : t(tab.labelKey)
-                }
-                accessibilityState={{ selected: isActive }}
-                onPress={() => onChange(tab.key)}
-                style={({ pressed }) => [
-                  styles.item,
-                  { width: itemWidth, opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
-                <View style={styles.iconWrap}>
-                  <Ionicons
-                    name={isActive ? tab.activeIcon : tab.icon}
-                    size={19}
-                    color={isActive ? palette.accent : palette.textFaint}
-                  />
-                  {badge > 0 && !isActive ? (
-                    <View style={[styles.badge, { backgroundColor: palette.accent }]}>
-                      <Text style={[styles.badgeText, { color: palette.accentText }]}>
-                        {badge > 99 ? '99+' : badge}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.label,
-                    {
-                      color: isActive ? palette.accent : palette.textMuted,
-                      fontWeight: isActive ? '700' : '500',
-                    },
+              <Tip key={tab.key} label={t(tab.labelKey)} placement="top">
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityLabel={
+                    badge > 0 && !isActive
+                      ? `${t(tab.labelKey)}（${badge > 99 ? '99+' : badge}）`
+                      : t(tab.labelKey)
+                  }
+                  accessibilityState={{ selected: isActive }}
+                  onPress={() => onChange(tab.key)}
+                  style={({ pressed }) => [
+                    styles.item,
+                    { width: itemWidth, opacity: pressed ? 0.6 : 1 },
                   ]}
                 >
-                  {t(tab.labelKey)}
-                </Text>
-              </Pressable>
+                  <View style={styles.iconWrap}>
+                    <Ionicons
+                      name={isActive ? tab.activeIcon : tab.icon}
+                      size={19}
+                      color={isActive ? palette.accent : palette.textFaint}
+                    />
+                    {badge > 0 && !isActive ? (
+                      <View style={[styles.badge, { backgroundColor: palette.accent }]}>
+                        <Text style={[styles.badgeText, { color: palette.accentText }]}>
+                          {badge > 99 ? '99+' : badge}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.label,
+                      {
+                        color: isActive ? palette.accent : palette.textMuted,
+                        fontWeight: isActive ? '700' : '500',
+                      },
+                    ]}
+                  >
+                    {t(tab.labelKey)}
+                  </Text>
+                </Pressable>
+              </Tip>
             );
           })}
         </View>

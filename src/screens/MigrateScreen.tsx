@@ -13,6 +13,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import QRCode from 'react-native-qrcode-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebScanner } from '../components/WebScanner';
 import { useI18n } from '../lib/i18n';
 import {
   buildMigratePayload,
@@ -148,7 +149,7 @@ export function MigrateScreen({
               {t('migrate.scanHint')}
             </Text>
 
-            {/* 移动端相机扫码 */}
+            {/* 相机扫码：原生走 expo-camera，web 走 getUserMedia + BarcodeDetector */}
             {Platform.OS !== 'web' ? (
               <View style={[styles.cameraWrap, { borderColor: palette.border }]}>
                 {perm && perm.granted ? (
@@ -180,7 +181,17 @@ export function MigrateScreen({
                   </View>
                 ) : null}
               </View>
-            ) : null}
+            ) : (
+              <WebScanner
+                onScanned={(data) => onBarcodeScanned({ data })}
+                deniedText={t('migrate.cameraPermission')}
+                retryText={t('migrate.grantCamera')}
+                unsupportedText={t('migrate.cameraUnsupported')}
+                startingText={t('migrate.cameraStarting')}
+                errorText={t('migrate.cameraError')}
+                noCameraText={t('migrate.cameraError')}
+              />
+            )}
 
             {/* 手动粘贴导入（web 端为主，移动端兜底） */}
             <View style={{ gap: space.sm }}>

@@ -26,8 +26,8 @@ import { SwipeableRow } from '../components/SwipeableRow';
 import { clockTime, greeting } from '../lib/format';
 import { categoryIconWith } from '../lib/categoryIcon';
 import { t as tModule, useI18n } from '../lib/i18n';
+import { Tip } from '../components/Tip';
 import { useTabBarHide } from '../lib/useTabBarHide';
-import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 import { noFocusRing, radius, space } from '../theme';
 import type { Article, TimelineFilter } from '../types';
@@ -710,20 +710,20 @@ function IconButton({
   const { palette } = useStore();
   const isActive = active || accent;
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      {...webTitle(label ?? '')}
-      style={({ pressed }) => [
-        styles.iconButton,
-        {
-          backgroundColor: isActive ? palette.accentSoft : palette.surface,
-          borderColor: isActive ? palette.accent : palette.border,
-          opacity: pressed ? 0.65 : 1,
-        },
-      ]}
-    >
+    <Tip label={label}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={({ pressed }) => [
+          styles.iconButton,
+          {
+            backgroundColor: isActive ? palette.accentSoft : palette.surface,
+            borderColor: isActive ? palette.accent : palette.border,
+            opacity: pressed ? 0.65 : 1,
+          },
+        ]}
+      >
       {loading ? (
         <ActivityIndicator size="small" color={palette.accent} />
       ) : (
@@ -745,7 +745,8 @@ function IconButton({
           </Text>
         </View>
       ) : null}
-    </Pressable>
+      </Pressable>
+    </Tip>
   );
 }
 

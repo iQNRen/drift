@@ -18,10 +18,10 @@ import { EmptyState } from '../components/EmptyState';
 import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRefresh';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SwipeableRow } from '../components/SwipeableRow';
+import { Tip } from '../components/Tip';
 import { relativeTime } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
-import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
 import type { Article, Note, TrashItem } from '../types';
@@ -190,49 +190,51 @@ export function SavedScreen({
             right={
               <View style={styles.headerRightRow}>
                 {tab !== 'trash' ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: view === 'archived' }}
-                    accessibilityLabel={t('saved.viewArchived')}
-                    {...webTitle(t('saved.viewArchived'))}
-                    onPress={() => setView(view === 'archived' ? 'all' : 'archived')}
-                    style={({ pressed }) => [
-                      styles.headerArchiveBtn,
-                      { opacity: pressed ? 0.6 : 1 },
-                    ]}
-                  >
-                    <Ionicons
-                      name={view === 'archived' ? 'archive' : 'archive-outline'}
-                      size={16}
-                      color={view === 'archived' ? palette.accent : palette.textMuted}
-                    />
-                    {archivedCount > 0 ? (
-                      <Text
-                        style={[
-                          styles.headerArchiveText,
-                          {
-                            color: view === 'archived' ? palette.accent : palette.textMuted,
-                          },
-                        ]}
-                      >
-                        {archivedCount}
-                      </Text>
-                    ) : null}
-                  </Pressable>
+                  <Tip label={t('saved.viewArchived')}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: view === 'archived' }}
+                      accessibilityLabel={t('saved.viewArchived')}
+                      onPress={() => setView(view === 'archived' ? 'all' : 'archived')}
+                      style={({ pressed }) => [
+                        styles.headerArchiveBtn,
+                        { opacity: pressed ? 0.6 : 1 },
+                      ]}
+                    >
+                      <Ionicons
+                        name={view === 'archived' ? 'archive' : 'archive-outline'}
+                        size={16}
+                        color={view === 'archived' ? palette.accent : palette.textMuted}
+                      />
+                      {archivedCount > 0 ? (
+                        <Text
+                          style={[
+                            styles.headerArchiveText,
+                            {
+                              color: view === 'archived' ? palette.accent : palette.textMuted,
+                            },
+                          ]}
+                        >
+                          {archivedCount}
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  </Tip>
                 ) : null}
                 {tab === 'trash' && trash.length > 0 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('saved.clearTrash')}
-                    {...webTitle(t('saved.clearTrash'))}
-                    onPress={confirmClearTrash}
-                    style={({ pressed }) => [styles.headerClearBtn, { opacity: pressed ? 0.6 : 1 }]}
-                  >
-                    <Ionicons name="trash-bin-outline" size={15} color={palette.danger} />
-                    <Text style={[styles.headerClearText, { color: palette.danger }]}>
-                      {t('saved.clearTrash')}
-                    </Text>
-                  </Pressable>
+                  <Tip label={t('saved.clearTrash')}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('saved.clearTrash')}
+                      onPress={confirmClearTrash}
+                      style={({ pressed }) => [styles.headerClearBtn, { opacity: pressed ? 0.6 : 1 }]}
+                    >
+                      <Ionicons name="trash-bin-outline" size={15} color={palette.danger} />
+                      <Text style={[styles.headerClearText, { color: palette.danger }]}>
+                        {t('saved.clearTrash')}
+                      </Text>
+                    </Pressable>
+                  </Tip>
                 ) : null}
               </View>
             }
