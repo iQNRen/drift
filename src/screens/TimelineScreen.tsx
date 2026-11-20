@@ -401,82 +401,84 @@ export function TimelineScreen({
             />
 
             {searchOpen ? (
-              <View style={[styles.searchRow, { backgroundColor: palette.surfaceAlt }]}>
-                <Ionicons name="search" size={14} color={palette.textFaint} />
-                <TextInput
-                  autoFocus
-                  value={query}
-                  onChangeText={(q) => {
-                    setQuery(q);
-                    resetRenderLimit();
-                  }}
-                  placeholder={t('timeline.searchPlaceholder')}
-                  placeholderTextColor={palette.textFaint}
-                  style={[styles.searchInput, noFocusRing, { color: palette.text }]}
-                  returnKeyType="search"
-                  autoCorrect={false}
-                />
-                {query.length > 0 ? (
-                  <Pressable hitSlop={8} onPress={() => { setQuery(''); resetRenderLimit(); }}>
-                    <Ionicons name="close-circle" size={15} color={palette.textFaint} />
-                  </Pressable>
-                ) : null}
-                <Pressable
-                  hitSlop={8}
-                  onPress={closeSearch}
-                  style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }]}
-                >
-                  <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '600' }}>
-                    {t('timeline.searchCancel')}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {/* 搜索提示：订阅源 / 作者 / 文章标题实时联想，点按直接填入 */}
-            {searchOpen && suggestions.length > 0 ? (
-              <View
-                style={[
-                  styles.suggestCard,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}
-              >
-                {suggestions.map((s, index) => (
-                  <React.Fragment key={`${s.type}-${s.text}`}>
-                    {index > 0 ? (
-                      <View style={[styles.suggestDivider, { backgroundColor: palette.border }]} />
-                    ) : null}
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setQuery(s.text);
-                        resetRenderLimit();
-                      }}
-                      style={({ pressed }) => [
-                        styles.suggestRow,
-                        { opacity: pressed ? 0.6 : 1 },
-                      ]}
-                    >
-                      <Ionicons
-                        name={
-                          s.type === 'feed'
-                            ? 'albums-outline'
-                            : s.type === 'author'
-                              ? 'person-outline'
-                              : 'document-text-outline'
-                        }
-                        size={13}
-                        color={palette.accent}
-                      />
-                      <Text numberOfLines={1} style={[styles.suggestText, { color: palette.text }]}>
-                        {s.text}
-                      </Text>
-                      <Text style={{ color: palette.textFaint, fontSize: 10 }}>
-                        {t(`search.suggest.${s.type}`)}
-                      </Text>
+              <View>
+                <View style={[styles.searchRow, { backgroundColor: palette.surfaceAlt }]}>
+                  <Ionicons name="search" size={14} color={palette.textFaint} />
+                  <TextInput
+                    autoFocus
+                    value={query}
+                    onChangeText={(q) => {
+                      setQuery(q);
+                      resetRenderLimit();
+                    }}
+                    placeholder={t('timeline.searchPlaceholder')}
+                    placeholderTextColor={palette.textFaint}
+                    style={[styles.searchInput, noFocusRing, { color: palette.text }]}
+                    returnKeyType="search"
+                    autoCorrect={false}
+                  />
+                  {query.length > 0 ? (
+                    <Pressable hitSlop={8} onPress={() => { setQuery(''); resetRenderLimit(); }}>
+                      <Ionicons name="close-circle" size={15} color={palette.textFaint} />
                     </Pressable>
-                  </React.Fragment>
-                ))}
+                  ) : null}
+                  <Pressable
+                    hitSlop={8}
+                    onPress={closeSearch}
+                    style={({ pressed }) => [{ opacity: pressed ? 0.5 : 1 }]}
+                  >
+                    <Text style={{ color: palette.accent, fontSize: 12.5, fontWeight: '600' }}>
+                      {t('timeline.searchCancel')}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {/* 搜索联想浮层：绝对定位盖在下方内容上，不挤压布局 */}
+                {suggestions.length > 0 ? (
+                  <View
+                    style={[
+                      styles.suggestCard,
+                      { backgroundColor: palette.surface, borderColor: palette.border },
+                    ]}
+                  >
+                    {suggestions.map((s, index) => (
+                      <React.Fragment key={`${s.type}-${s.text}`}>
+                        {index > 0 ? (
+                          <View style={[styles.suggestDivider, { backgroundColor: palette.border }]} />
+                        ) : null}
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => {
+                            setQuery(s.text);
+                            resetRenderLimit();
+                          }}
+                          style={({ pressed }) => [
+                            styles.suggestRow,
+                            { opacity: pressed ? 0.6 : 1 },
+                          ]}
+                        >
+                          <Ionicons
+                            name={
+                              s.type === 'feed'
+                                ? 'albums-outline'
+                                : s.type === 'author'
+                                  ? 'person-outline'
+                                  : 'document-text-outline'
+                            }
+                            size={13}
+                            color={palette.accent}
+                          />
+                          <Text numberOfLines={1} style={[styles.suggestText, { color: palette.text }]}>
+                            {s.text}
+                          </Text>
+                          <Text style={{ color: palette.textFaint, fontSize: 10 }}>
+                            {t(`search.suggest.${s.type}`)}
+                          </Text>
+                        </Pressable>
+                      </React.Fragment>
+                    ))}
+                  </View>
+                ) : null}
               </View>
             ) : null}
 
@@ -1002,11 +1004,20 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   suggestCard: {
-    marginHorizontal: space.xl,
-    marginTop: 6,
+    // 浮层：绝对定位挂在搜索框正下方，不占用布局高度，下方内容不动
+    position: 'absolute',
+    top: 42,
+    left: space.xl,
+    right: space.xl,
+    zIndex: 10,
+    elevation: 3,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   suggestRow: {
     flexDirection: 'row',
