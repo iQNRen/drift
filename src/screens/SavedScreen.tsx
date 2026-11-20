@@ -127,7 +127,6 @@ export function SavedScreen({
 
   const data = tab === 'trash' ? trash : tab === 'notes' ? notesFiltered : saved;
 
-  const allCount = tab === 'notes' ? notesActive.length : savedActive.length;
   const archivedCount = tab === 'notes' ? notesArchived.length : savedArchived.length;
 
   const createNoteCategory = () => {
@@ -189,20 +188,53 @@ export function SavedScreen({
             title={t('saved.title')}
             subtitle={subtitle}
             right={
-              tab === 'trash' && trash.length > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('saved.clearTrash')}
-                  {...webTitle(t('saved.clearTrash'))}
-                  onPress={confirmClearTrash}
-                  style={({ pressed }) => [styles.headerClearBtn, { opacity: pressed ? 0.6 : 1 }]}
-                >
-                  <Ionicons name="trash-bin-outline" size={15} color={palette.danger} />
-                  <Text style={[styles.headerClearText, { color: palette.danger }]}>
-                    {t('saved.clearTrash')}
-                  </Text>
-                </Pressable>
-              ) : undefined
+              <View style={styles.headerRightRow}>
+                {tab !== 'trash' ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: view === 'archived' }}
+                    accessibilityLabel={t('saved.viewArchived')}
+                    {...webTitle(t('saved.viewArchived'))}
+                    onPress={() => setView(view === 'archived' ? 'all' : 'archived')}
+                    style={({ pressed }) => [
+                      styles.headerArchiveBtn,
+                      { opacity: pressed ? 0.6 : 1 },
+                    ]}
+                  >
+                    <Ionicons
+                      name={view === 'archived' ? 'archive' : 'archive-outline'}
+                      size={16}
+                      color={view === 'archived' ? palette.accent : palette.textMuted}
+                    />
+                    {archivedCount > 0 ? (
+                      <Text
+                        style={[
+                          styles.headerArchiveText,
+                          {
+                            color: view === 'archived' ? palette.accent : palette.textMuted,
+                          },
+                        ]}
+                      >
+                        {archivedCount}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                ) : null}
+                {tab === 'trash' && trash.length > 0 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('saved.clearTrash')}
+                    {...webTitle(t('saved.clearTrash'))}
+                    onPress={confirmClearTrash}
+                    style={({ pressed }) => [styles.headerClearBtn, { opacity: pressed ? 0.6 : 1 }]}
+                  >
+                    <Ionicons name="trash-bin-outline" size={15} color={palette.danger} />
+                    <Text style={[styles.headerClearText, { color: palette.danger }]}>
+                      {t('saved.clearTrash')}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
             }
           />
           <View style={[styles.segRow, { backgroundColor: palette.surfaceAlt }]}>
@@ -235,41 +267,6 @@ export function SavedScreen({
               );
             })}
           </View>
-          {tab !== 'trash' ? (
-            <View style={[styles.subSegRow, { backgroundColor: palette.surfaceAlt }]}>
-              <Pressable
-                onPress={() => setView('all')}
-                style={[styles.subSegItem, view === 'all' && { backgroundColor: palette.surface }]}
-              >
-                <Text
-                  style={{
-                    color: view === 'all' ? palette.text : palette.textMuted,
-                    fontSize: 12,
-                    fontWeight: view === 'all' ? '700' : '500',
-                  }}
-                >
-                  {t('saved.viewAll')} {allCount}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setView('archived')}
-                style={[
-                  styles.subSegItem,
-                  view === 'archived' && { backgroundColor: palette.surface },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: view === 'archived' ? palette.text : palette.textMuted,
-                    fontSize: 12,
-                    fontWeight: view === 'archived' ? '700' : '500',
-                  }}
-                >
-                  {t('saved.viewArchived')} {archivedCount}
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
           {tab === 'starred' && starCats.length > 0 ? (
             <ScrollView
               horizontal
@@ -741,6 +738,21 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  headerRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  headerArchiveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+  },
+  headerArchiveText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   headerClearBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -750,21 +762,6 @@ const styles = StyleSheet.create({
   headerClearText: {
     fontSize: 12,
     fontWeight: '600',
-  },
-  subSegRow: {
-    flexDirection: 'row',
-    marginHorizontal: space.xl,
-    marginTop: space.sm,
-    padding: 3,
-    borderRadius: radius.pill,
-    gap: 4,
-    alignSelf: 'flex-start',
-  },
-  subSegItem: {
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
   },
   catRow: {
     paddingHorizontal: space.xl,
