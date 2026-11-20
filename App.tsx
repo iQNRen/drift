@@ -49,6 +49,8 @@ function Root() {
     showToast,
     applyRemoteConfig,
     maybeGenerateDaily,
+    recordActiveMs,
+    recordArticleRead,
   } = useStore();
   const [tab, setTab] = useState<TabKey>('timeline');
   const [articleId, setArticleId] = useState<string | null>(null);
@@ -59,6 +61,7 @@ function Root() {
   const autoSyncRunning = useRef(false);
   const lastAutoSync = useRef(0);
   const updatePromptedRef = useRef(false);
+  // eslint-disable-next-line react-hooks/purity
   const appStartRef = useRef(Date.now());
   const { t } = useI18n();
 
@@ -98,9 +101,10 @@ function Root() {
       const target = articles.find((a) => a.id === id);
       if (target && !target.read) toggleRead(id);
       logEvent('article_open', { id });
+      recordArticleRead();
       setArticleId(id);
     },
-    [articles, toggleRead]
+    [articles, toggleRead, recordArticleRead]
   );
 
   const unread = articles.filter((a) => !a.read).length;
@@ -169,7 +173,7 @@ function Root() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyRemoteConfig]);
 
   // 启动后检查 OTA 热更新：发现新版本则提示（无需重新安装 APK）
   useEffect(() => {
@@ -202,6 +206,16 @@ function Root() {
     });
     return () => subscription.remove();
   }, [runAutoSync]);
+
+  // 使用时长统计：前台每 30s 记 30s（后台/切走不计），供「使用统计」页聚合
+  useEffect(() => {
+    if (!ready) return;
+    const tick = () => {
+      if (AppState.currentState === 'active') recordActiveMs(30_000);
+    };
+    const timer = setInterval(tick, 30_000);
+    return () => clearInterval(timer);
+  }, [ready, recordActiveMs]);
 
   if (!ready) {
     return <View style={{ flex: 1, backgroundColor: palette.bg }} />;

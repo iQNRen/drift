@@ -21,7 +21,7 @@ import type { MigratePayload } from './lib/migrate';
 import type { BackupPayload } from './lib/webdav-core';
 import type { RemoteConfig } from './lib/remoteConfig';
 import { darkPalette, FEED_COLORS, lightPalette, type Palette, type ThemeMode } from './theme';
-import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem } from './types';
+import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem, UsageStat } from './types';
 
 const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
 
@@ -69,6 +69,10 @@ type StoreValue = {
   restoreTrash: (id: string) => void;
   purgeTrash: (id: string) => void;
   clearTrash: () => void;
+  usageStats: UsageStat[];
+  recordActiveMs: (ms: number) => void;
+  recordArticleRead: () => void;
+  recordRefresh: () => void;
   setAutoHideTabBar: (value: boolean) => void;
   setAiSummary: (value: boolean) => void;
   setAiConfig: (config: AiConfig) => void;
@@ -123,6 +127,7 @@ function initialState(): AppState {
     activeAgentSessionId: null,
     notifyChannels: [],
     trash: [],
+    usageStats: [],
   };
 }
 
@@ -176,6 +181,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           activeAgentSessionId: stored.activeAgentSessionId ?? null,
           notifyChannels: stored.notifyChannels ?? [],
           trash: stored.trash ?? [],
+          usageStats: stored.usageStats ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
           aiConfig: stored.aiConfig ?? EMPTY_AI,
@@ -219,6 +225,48 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [basePalette, themeOverrides]
   );
 
+  // 按天累加使用统计（保留最近 366 天，超出丢弃最旧）
+  const bumpUsage = useCallback(
+    (patch: Partial<Pick<UsageStat, 'openMs' | 'readCount' | 'refreshCount'>>) => {
+      setState((prev) => {
+        const date = todayKey();
+        const cur =
+          (prev.usageStats ?? []).find((s) => s.date === date) ??
+          ({ date, openMs: 0, readCount: 0, refreshCount: 0 } as UsageStat);
+        const next: UsageStat = {
+          date,
+          openMs: cur.openMs + (patch.openMs ?? 0),
+          readCount: cur.readCount + (patch.readCount ?? 0),
+          refreshCount: cur.refreshCount + (patch.refreshCount ?? 0),
+        };
+        const rest = (prev.usageStats ?? []).filter((s) => s.date !== date);
+        return {
+          ...prev,
+          usageStats: [...rest, next]
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .slice(-366),
+        };
+      });
+    },
+    []
+  );
+
+  const recordActiveMs = useCallback(
+    (ms: number) => {
+      if (ms <= 0) return;
+      bumpUsage({ openMs: ms });
+    },
+    [bumpUsage]
+  );
+
+  const recordArticleRead = useCallback(() => {
+    bumpUsage({ readCount: 1 });
+  }, [bumpUsage]);
+
+  const recordRefresh = useCallback(() => {
+    bumpUsage({ refreshCount: 1 });
+  }, [bumpUsage]);
+
   const refreshAll = useCallback(async () => {
     if (refreshingRef.current) return;
     refreshingRef.current = true;
@@ -231,6 +279,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       showToast(t('store.noFeedsToast'));
       return;
     }
+    recordRefresh();
 
     type FetchResult = {
       feed: Feed;
@@ -350,7 +399,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     refreshingRef.current = false;
     setRefreshing(false);
-  }, [showToast]);
+  }, [showToast, recordRefresh]);
 
   const addFeed = useCallback(async (input: string, categoryId?: string | null) => {
     const url = normalizeFeedUrl(input);
@@ -985,6 +1034,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       restoreTrash,
       purgeTrash,
       clearTrash,
+      usageStats: state.usageStats ?? [],
+      recordActiveMs,
+      recordArticleRead,
+      recordRefresh,
       setAutoHideTabBar,
       setAiSummary,
       setAiConfig,
@@ -1040,6 +1093,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       restoreTrash,
       purgeTrash,
       clearTrash,
+      state.usageStats,
+      recordActiveMs,
+      recordArticleRead,
+      recordRefresh,
       setAutoHideTabBar,
       setAiSummary,
       setAiConfig,

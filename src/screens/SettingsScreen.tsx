@@ -22,6 +22,7 @@ import { AiSettingsScreen } from './AiSettingsScreen';
 import { FeedbackScreen } from './FeedbackScreen';
 import { NotificationsScreen } from './NotificationsScreen';
 import { PluginsScreen } from './PluginsScreen';
+import { StatsScreen } from './StatsScreen';
 import { AgentBridgeScreen } from './AgentBridgeScreen';
 import { useI18n, type I18nKey, type Locale } from '../lib/i18n';
 import { buildOpml } from '../lib/opml';
@@ -77,6 +78,7 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
   const [feedbackVisible, setFeedbackVisible] = useState(false);
   const [notifyVisible, setNotifyVisible] = useState(false);
   const [pluginsVisible, setPluginsVisible] = useState(false);
+  const [statsVisible, setStatsVisible] = useState(false);
   const [agentBridgeVisible, setAgentBridgeVisible] = useState(false);
   const [aiVisible, setAiVisible] = useState(false);
   const [monitoringVisible, setMonitoringVisible] = useState(false);
@@ -310,6 +312,13 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
           detail={t('settings.agentBridgeDetail')}
           onPress={() => setAgentBridgeVisible(true)}
         />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
+          title={t('stats.title')}
+          detail={t('settings.statsDetail')}
+          onPress={() => setStatsVisible(true)}
+        />
       </View>
 
       <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
@@ -406,6 +415,7 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
       {pluginsVisible ? (
         <PluginsScreen visible onClose={() => setPluginsVisible(false)} />
       ) : null}
+      {statsVisible ? <StatsScreen visible onClose={() => setStatsVisible(false)} /> : null}
       {agentBridgeVisible ? (
         <AgentBridgeScreen visible onClose={() => setAgentBridgeVisible(false)} />
       ) : null}

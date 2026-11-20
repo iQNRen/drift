@@ -68,6 +68,18 @@ export type DailyReport = {
   note?: string;
 };
 
+/** 按天聚合的使用统计（活跃时长/阅读/刷新） */
+export type UsageStat = {
+  /** YYYY-MM-DD，本地时区 */
+  date: string;
+  /** 活跃使用时长（毫秒） */
+  openMs: number;
+  /** 打开文章次数 */
+  readCount: number;
+  /** 刷新次数 */
+  refreshCount: number;
+};
+
 /** 应用内通知类型（纯本地汇总，可生成文本分享到微信/飞书/Telegram） */
 export type AppNotificationKind = 'new_articles' | 'daily' | 'system';
 
@@ -175,6 +187,8 @@ export type AppState = {
   notifyChannels?: NotifyChannelConfig[];
   /** 回收站：删除的收藏文章/笔记，可恢复 */
   trash?: TrashItem[];
+  /** 按天聚合的使用统计 */
+  usageStats?: UsageStat[];
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';
