@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
@@ -22,6 +22,17 @@ function formatDuration(ms: number): string {
   const rest = minutes % 60;
   return rest > 0 ? `${hours} 小时 ${rest} 分` : `${hours} 小时`;
 }
+
+/** 柱顶紧凑数值：0 不显示，<1h 用分钟，>=1h 用小时（一位小数如有余） */
+function formatShort(ms: number): string {
+  if (ms <= 0) return '';
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = minutes / 60;
+  return `${hours % 1 === 0 ? hours : hours.toFixed(1)}h`;
+}
+
+const BAR_TRACK_HEIGHT = 96;
 
 export function StatsScreen({
   visible,
@@ -96,6 +107,18 @@ export function StatsScreen({
   }, [tab, range, usageStats]);
 
   const maxBar = Math.max(...bars.map((b) => b.value), 1);
+
+  // 柱体生长动画：切换维度或首次打开时从 0 长到目标高度
+  const [progress] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    progress.setValue(0);
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: 550,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [tab, progress]);
 
   if (!visible) return null;
 
@@ -200,24 +223,47 @@ export function StatsScreen({
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.chartTitle')}</Text>
           <View style={styles.chart}>
-            {bars.map((b, i) => (
-              <View key={i} style={styles.barCol}>
-                <View style={styles.barTrack}>
-                  <View
+            {bars.map((b, i) => {
+              const targetPx = Math.max(
+                (b.value / maxBar) * BAR_TRACK_HEIGHT,
+                b.value > 0 ? 6 : 2
+              );
+              const fillHeight = progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, targetPx],
+              });
+              const valueOpacity = progress.interpolate({
+                inputRange: [0.5, 1],
+                outputRange: [0, 1],
+              });
+              return (
+                <View key={i} style={styles.barCol}>
+                  <Animated.Text
+                    numberOfLines={1}
                     style={[
-                      styles.barFill,
-                      {
-                        height: `${Math.max((b.value / maxBar) * 100, b.value > 0 ? 6 : 2)}%`,
-                        backgroundColor: b.value > 0 ? palette.accent : palette.border,
-                      },
+                      styles.barValue,
+                      { color: b.value > 0 ? palette.accent : palette.textFaint, opacity: valueOpacity },
                     ]}
-                  />
+                  >
+                    {formatShort(b.value)}
+                  </Animated.Text>
+                  <View style={styles.barTrack}>
+                    <Animated.View
+                      style={[
+                        styles.barFill,
+                        {
+                          height: fillHeight,
+                          backgroundColor: b.value > 0 ? palette.accent : palette.border,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text numberOfLines={1} style={[styles.barLabel, { color: palette.textFaint }]}>
+                    {b.label}
+                  </Text>
                 </View>
-                <Text numberOfLines={1} style={[styles.barLabel, { color: palette.textFaint }]}>
-                  {b.label}
-                </Text>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </View>
 
@@ -324,10 +370,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  barValue: {
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+    lineHeight: 12,
+    height: 12,
+  },
   barTrack: {
     width: '100%',
     maxWidth: 26,
-    height: 96,
+    height: BAR_TRACK_HEIGHT,
     justifyContent: 'flex-end',
     borderRadius: 6,
     backgroundColor: 'transparent',
