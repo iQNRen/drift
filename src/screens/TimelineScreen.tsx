@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -26,9 +26,12 @@ import { clockTime, greeting } from '../lib/format';
 import { categoryIconWith } from '../lib/categoryIcon';
 import { t as tModule, useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
+import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 import { noFocusRing, radius, space } from '../theme';
 import type { Article, TimelineFilter } from '../types';
+import { DailyScreen } from './DailyScreen';
+import { MigrateScreen } from './MigrateScreen';
 
 const UNCATEGORIZED = '__uncategorized__';
 
@@ -66,14 +69,15 @@ export function TimelineScreen({
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [brokenModalOpen, setBrokenModalOpen] = useState(false);
+  const [migrateVisible, setMigrateVisible] = useState(false);
+  const [dailyVisible, setDailyVisible] = useState(false);
   const listRef = useRef<SectionList<Article>>(null);
   const [showTop, setShowTop] = useState(false);
   const showTopRef = useRef(false);
   // 懒加载游标：只渲染前 renderLimit 条，滑到底再增加
   const [renderLimit, setRenderLimit] = useState(RENDER_CHUNK);
-  useEffect(() => {
-    setRenderLimit(RENDER_CHUNK);
-  }, [filter, categoryFilter, query]);
+  // 过滤/搜索变化时重置懒加载游标（避免旧批次残留）
+  const resetRenderLimit = () => setRenderLimit(RENDER_CHUNK);
   const webPull = usePullToRefresh(refreshAll, refreshing);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
 
@@ -171,6 +175,7 @@ export function TimelineScreen({
   const closeSearch = () => {
     setSearchOpen(false);
     setQuery('');
+    resetRenderLimit();
   };
 
   // 全部标为已读不可恢复，确认一次再执行；web 端用 window.confirm（RN Alert 在 web 上不可靠）
@@ -284,11 +289,19 @@ export function TimelineScreen({
               right={
                 <View style={styles.headerActions}>
                   <IconButton
+                    icon="newspaper-outline"
+                    label={t('settings.daily')}
+                    onPress={() => setDailyVisible(true)}
+                  />
+                  <IconButton
                     icon="mail-unread-outline"
                     activeIcon="mail-unread"
                     active={filter === 'unread'}
                     badge={unreadCount}
-                    onPress={() => setFilter(filter === 'unread' ? 'all' : 'unread')}
+                    onPress={() => {
+                      setFilter(filter === 'unread' ? 'all' : 'unread');
+                      resetRenderLimit();
+                    }}
                   />
                   {unreadCount > 0 ? (
                     <IconButton
@@ -302,7 +315,10 @@ export function TimelineScreen({
                     activeIcon="star"
                     active={filter === 'starred'}
                     badge={starredCount}
-                    onPress={() => setFilter(filter === 'starred' ? 'all' : 'starred')}
+                    onPress={() => {
+                      setFilter(filter === 'starred' ? 'all' : 'starred');
+                      resetRenderLimit();
+                    }}
                   />
                   <IconButton
                     icon="search-outline"
@@ -322,6 +338,11 @@ export function TimelineScreen({
                   {remoteFeatures?.showAgent !== false ? (
                     <IconButton icon="sparkles-outline" onPress={onOpenAgent} accent />
                   ) : null}
+                  <IconButton
+                    icon="qr-code-outline"
+                    label={t('settings.migrateScan')}
+                    onPress={() => setMigrateVisible(true)}
+                  />
                 </View>
               }
             />
@@ -332,7 +353,10 @@ export function TimelineScreen({
                 <TextInput
                   autoFocus
                   value={query}
-                  onChangeText={setQuery}
+                  onChangeText={(q) => {
+                    setQuery(q);
+                    resetRenderLimit();
+                  }}
                   placeholder={t('timeline.searchPlaceholder')}
                   placeholderTextColor={palette.textFaint}
                   style={[styles.searchInput, noFocusRing, { color: palette.text }]}
@@ -340,7 +364,7 @@ export function TimelineScreen({
                   autoCorrect={false}
                 />
                 {query.length > 0 ? (
-                  <Pressable hitSlop={8} onPress={() => setQuery('')}>
+                  <Pressable hitSlop={8} onPress={() => { setQuery(''); resetRenderLimit(); }}>
                     <Ionicons name="close-circle" size={15} color={palette.textFaint} />
                   </Pressable>
                 ) : null}
@@ -367,7 +391,10 @@ export function TimelineScreen({
                   label={t('timeline.filterAll')}
                   color={palette.accent}
                   active={!categoryFilter}
-                  onPress={() => setCategoryFilter(null)}
+                  onPress={() => {
+                    setCategoryFilter(null);
+                    resetRenderLimit();
+                  }}
                 />
                 {categories.map((cat) => (
                   <CategoryTab
@@ -376,7 +403,10 @@ export function TimelineScreen({
                     icon={cat.icon}
                     unread={categoryUnread.get(cat.id) ?? 0}
                     active={categoryFilter === cat.id}
-                    onPress={() => setCategoryFilter(categoryFilter === cat.id ? null : cat.id)}
+                    onPress={() => {
+                      setCategoryFilter(categoryFilter === cat.id ? null : cat.id);
+                      resetRenderLimit();
+                    }}
                   />
                 ))}
                 {hasUncategorized ? (
@@ -384,9 +414,10 @@ export function TimelineScreen({
                     label={t('feeds.uncategorized')}
                     unread={uncategorizedUnread}
                     active={categoryFilter === UNCATEGORIZED}
-                    onPress={() =>
-                      setCategoryFilter(categoryFilter === UNCATEGORIZED ? null : UNCATEGORIZED)
-                    }
+                    onPress={() => {
+                      setCategoryFilter(categoryFilter === UNCATEGORIZED ? null : UNCATEGORIZED);
+                      resetRenderLimit();
+                    }}
                   />
                 ) : null}
               </ScrollView>
@@ -547,6 +578,11 @@ export function TimelineScreen({
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* 扫一扫迁移：顶部扫码图标触发，扫码或生成二维码换设备迁移订阅 */}
+      {migrateVisible ? <MigrateScreen visible onClose={() => setMigrateVisible(false)} /> : null}
+      {/* AI 每日日报：顶部图标触发，查看当日更新汇总（可手动生成） */}
+      {dailyVisible ? <DailyScreen visible onClose={() => setDailyVisible(false)} /> : null}
     </View>
   );
 }
@@ -577,6 +613,7 @@ function IconButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
+      {...webTitle(label ?? '')}
       style={({ pressed }) => [
         styles.iconButton,
         {

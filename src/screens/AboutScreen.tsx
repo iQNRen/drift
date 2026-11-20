@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Alert,
   Linking,
   Modal,
   Pressable,
@@ -12,21 +13,59 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
+import { applyUpdate, checkForUpdate } from '../lib/updates';
 import { useStore } from '../store';
 import { radius, space, typeScale } from '../theme';
 
-const REPO_URL = 'https://github.com/iQNRen/rss-reader';
+const REPO_URL = 'https://github.com/iQNRen/drift';
 
-export function AboutScreen({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { palette, remoteBrand } = useStore();
+export function AboutScreen({
+  visible,
+  onClose,
+  onOpenFeedback,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onOpenFeedback?: () => void;
+}) {
+  const { palette, remoteBrand, showToast } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const [updating, setUpdating] = useState(false);
   const version = Constants.expoConfig?.version ?? '1.0.0';
   const appName = remoteBrand?.name ?? 'Drift';
   const tagline = remoteBrand?.tagline ?? t('about.tagline');
 
   const openRepo = () => {
     Linking.openURL(REPO_URL).catch(() => undefined);
+  };
+
+  const runUpdateCheck = async () => {
+    if (updating) return;
+    setUpdating(true);
+    const res = await checkForUpdate();
+    setUpdating(false);
+    if (res.status === 'available') {
+      Alert.alert(
+        t('settings.updateAvailable'),
+        t('settings.updateAvailableMessage', { version: res.version ?? '' }),
+        [
+          { text: t('settings.updateLater'), style: 'cancel' },
+          {
+            text: t('settings.updateNow'),
+            onPress: () => {
+              applyUpdate().catch(() => undefined);
+            },
+          },
+        ]
+      );
+    } else if (res.status === 'none') {
+      showToast(t('settings.updateLatest'));
+    } else if (res.status === 'unsupported') {
+      showToast(t('settings.updateUnsupported'));
+    } else {
+      showToast(t('settings.updateFail'));
+    }
   };
 
   return (
@@ -92,6 +131,22 @@ export function AboutScreen({ visible, onClose }: { visible: boolean; onClose: (
                 />
                 <Divider palette={palette} />
                 <Row palette={palette} label={t('about.tech')} value={t('about.techValue')} />
+                <Divider palette={palette} />
+                <Row
+                  palette={palette}
+                  label={t('settings.updateCheck')}
+                  value={`${t('settings.updateVersion')} ${version}`}
+                  onPress={runUpdateCheck}
+                  valueColor={palette.accent}
+                />
+                <Divider palette={palette} />
+                <Row
+                  palette={palette}
+                  label={t('settings.feedback')}
+                  value="GitHub ›"
+                  onPress={() => onOpenFeedback?.()}
+                  valueColor={palette.accent}
+                />
               </View>
 
               <Text style={[styles.footer, { color: palette.textFaint }]}>

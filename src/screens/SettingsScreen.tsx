@@ -19,15 +19,12 @@ import { MonitoringModal } from '../components/MonitoringModal';
 import { RemoteConfigModal } from '../components/RemoteConfigModal';
 import { AboutScreen } from './AboutScreen';
 import { AiSettingsScreen } from './AiSettingsScreen';
-import { MigrateScreen } from './MigrateScreen';
 import { FeedbackScreen } from './FeedbackScreen';
-import { DailyScreen } from './DailyScreen';
 import { NotificationsScreen } from './NotificationsScreen';
 import { PluginsScreen } from './PluginsScreen';
 import { AgentBridgeScreen } from './AgentBridgeScreen';
 import { useI18n, type I18nKey, type Locale } from '../lib/i18n';
 import { buildOpml } from '../lib/opml';
-import { applyUpdate, checkForUpdate } from '../lib/updates';
 import { useStore } from '../store';
 import { radius, space, typeScale } from '../theme';
 import type { ThemeMode } from '../theme';
@@ -77,9 +74,7 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
   const insets = useSafeAreaInsets();
   const [opmlVisible, setOpmlVisible] = useState(false);
   const [webdavVisible, setWebdavVisible] = useState(false);
-  const [migrateVisible, setMigrateVisible] = useState(false);
   const [feedbackVisible, setFeedbackVisible] = useState(false);
-  const [dailyVisible, setDailyVisible] = useState(false);
   const [notifyVisible, setNotifyVisible] = useState(false);
   const [pluginsVisible, setPluginsVisible] = useState(false);
   const [agentBridgeVisible, setAgentBridgeVisible] = useState(false);
@@ -87,36 +82,7 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
   const [monitoringVisible, setMonitoringVisible] = useState(false);
   const [remoteVisible, setRemoteVisible] = useState(false);
   const [aboutVisible, setAboutVisible] = useState(false);
-  const [updating, setUpdating] = useState(false);
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
-
-  const runUpdateCheck = async () => {
-    if (updating) return;
-    setUpdating(true);
-    const res = await checkForUpdate();
-    setUpdating(false);
-    if (res.status === 'available') {
-      Alert.alert(
-        t('settings.updateAvailable'),
-        t('settings.updateAvailableMessage', { version: res.version ?? '' }),
-        [
-          { text: t('settings.updateLater'), style: 'cancel' },
-          {
-            text: t('settings.updateNow'),
-            onPress: () => {
-              applyUpdate().catch(() => undefined);
-            },
-          },
-        ]
-      );
-    } else if (res.status === 'none') {
-      showToast(t('settings.updateLatest'));
-    } else if (res.status === 'unsupported') {
-      showToast(t('settings.updateUnsupported'));
-    } else {
-      showToast(t('settings.updateFail'));
-    }
-  };
 
   const exportOpml = async () => {
     if (feeds.length === 0) return;
@@ -326,13 +292,6 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
         <Divider palette={palette} />
         <Row
           palette={palette}
-          title={t('settings.daily')}
-          detail={t('settings.dailyDetail')}
-          onPress={() => setDailyVisible(true)}
-        />
-        <Divider palette={palette} />
-        <Row
-          palette={palette}
           title={t('settings.notify')}
           detail={t('settings.notifyDetail')}
           onPress={() => setNotifyVisible(true)}
@@ -405,28 +364,6 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
         <Divider palette={palette} />
         <Row
           palette={palette}
-          title={t('settings.migrateScan')}
-          detail={t('settings.migrateScanDetail')}
-          onPress={() => setMigrateVisible(true)}
-        />
-        <Divider palette={palette} />
-        <Row
-          palette={palette}
-          title={t('settings.feedback')}
-          detail={t('settings.feedbackDetail')}
-          onPress={() => setFeedbackVisible(true)}
-        />
-        <Divider palette={palette} />
-        <Row
-          palette={palette}
-          title={t('settings.updateCheck')}
-          detail={`${t('settings.updateVersion')} ${appVersion}`}
-          onPress={runUpdateCheck}
-          disabled={updating}
-        />
-        <Divider palette={palette} />
-        <Row
-          palette={palette}
           title={t('monitoring.title')}
           detail={t('monitoring.enableDetail')}
           onPress={() => setMonitoringVisible(true)}
@@ -462,9 +399,7 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
 
       <OpmlModal visible={opmlVisible} onClose={() => setOpmlVisible(false)} />
       <WebDavModal visible={webdavVisible} onClose={() => setWebdavVisible(false)} />
-      {migrateVisible ? <MigrateScreen visible onClose={() => setMigrateVisible(false)} /> : null}
       {feedbackVisible ? <FeedbackScreen visible onClose={() => setFeedbackVisible(false)} /> : null}
-      {dailyVisible ? <DailyScreen visible onClose={() => setDailyVisible(false)} /> : null}
       {notifyVisible ? (
         <NotificationsScreen visible onClose={() => setNotifyVisible(false)} />
       ) : null}
@@ -476,7 +411,11 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
       ) : null}
       <MonitoringModal visible={monitoringVisible} onClose={() => setMonitoringVisible(false)} />
       <RemoteConfigModal visible={remoteVisible} onClose={() => setRemoteVisible(false)} />
-      <AboutScreen visible={aboutVisible} onClose={() => setAboutVisible(false)} />
+      <AboutScreen
+        visible={aboutVisible}
+        onClose={() => setAboutVisible(false)}
+        onOpenFeedback={() => setFeedbackVisible(true)}
+      />
       <AiSettingsScreen visible={aiVisible} onClose={() => setAiVisible(false)} />
     </>
   );
