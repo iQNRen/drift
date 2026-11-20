@@ -8,6 +8,7 @@ import { useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
+import { MigrateScreen } from './MigrateScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
 
@@ -23,6 +24,7 @@ export function MeScreen({
   const insets = useSafeAreaInsets();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [migrateOpen, setMigrateOpen] = useState(false);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
 
   const appName = Constants.expoConfig?.name ?? 'drift';
@@ -92,6 +94,25 @@ export function MeScreen({
             </View>
             <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
           </Pressable>
+          <View style={[styles.divider, { backgroundColor: palette.border }]} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setMigrateOpen(true)}
+            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <View style={[styles.rowIcon, { backgroundColor: palette.surfaceAlt }]}>
+              <Ionicons name="qr-code-outline" size={16} color={palette.accent} />
+            </View>
+            <View style={styles.rowMain}>
+              <Text style={[styles.rowTitle, { color: palette.text }]}>
+                {t('settings.migrateScan')}
+              </Text>
+              <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
+                {t('me.migrateDetail')}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
+          </Pressable>
         </View>
       </ScrollView>
 
@@ -100,6 +121,7 @@ export function MeScreen({
         <SettingsScreen onAddFeed={onAddFeed} onClose={() => setSettingsOpen(false)} />
       ) : null}
       {statsOpen ? <StatsScreen visible onClose={() => setStatsOpen(false)} /> : null}
+      {migrateOpen ? <MigrateScreen visible onClose={() => setMigrateOpen(false)} /> : null}
     </>
   );
 }

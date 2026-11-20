@@ -32,7 +32,6 @@ import { useStore } from '../store';
 import { noFocusRing, radius, space } from '../theme';
 import type { Article, TimelineFilter } from '../types';
 import { DailyScreen } from './DailyScreen';
-import { MigrateScreen } from './MigrateScreen';
 
 const UNCATEGORIZED = '__uncategorized__';
 
@@ -70,7 +69,6 @@ export function TimelineScreen({
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [brokenModalOpen, setBrokenModalOpen] = useState(false);
-  const [migrateVisible, setMigrateVisible] = useState(false);
   const [dailyVisible, setDailyVisible] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   // 响应式：窄屏只显示核心图标，其余收进「更多」
@@ -87,7 +85,6 @@ export function TimelineScreen({
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
 
   const unreadCount = useMemo(() => articles.filter((a) => !a.read).length, [articles]);
-  const starredCount = useMemo(() => articles.filter((a) => a.starred).length, [articles]);
   const brokenFeeds = feeds.filter((f) => f.error);
   const feedById = useMemo(() => new Map(feeds.map((f) => [f.id, f])), [feeds]);
 
@@ -311,17 +308,6 @@ export function TimelineScreen({
                     }}
                   />
                   <IconButton
-                    icon="star-outline"
-                    activeIcon="star"
-                    active={filter === 'starred'}
-                    badge={starredCount}
-                    label={t('timeline.filterStarred')}
-                    onPress={() => {
-                      setFilter(filter === 'starred' ? 'all' : 'starred');
-                      resetRenderLimit();
-                    }}
-                  />
-                  <IconButton
                     icon="search-outline"
                     label={t('common.search')}
                     onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
@@ -354,11 +340,6 @@ export function TimelineScreen({
                           accent
                         />
                       ) : null}
-                      <IconButton
-                        icon="qr-code-outline"
-                        label={t('settings.migrateScan')}
-                        onPress={() => setMigrateVisible(true)}
-                      />
                     </>
                   ) : (
                     <IconButton
@@ -659,12 +640,6 @@ export function TimelineScreen({
                   label: t('agent.title'),
                   onPress: onOpenAgent,
                 });
-              items.push({
-                key: 'scan',
-                icon: 'qr-code-outline',
-                label: t('settings.migrateScan'),
-                onPress: () => setMigrateVisible(true),
-              });
               return items.map((it) => (
                 <Pressable
                   key={it.key}
@@ -709,8 +684,6 @@ export function TimelineScreen({
         </Pressable>
       </Modal>
 
-      {/* 扫一扫迁移：顶部扫码图标触发，扫码或生成二维码换设备迁移订阅 */}
-      {migrateVisible ? <MigrateScreen visible onClose={() => setMigrateVisible(false)} /> : null}
       {/* AI 每日日报：顶部图标触发，查看当日更新汇总（可手动生成） */}
       {dailyVisible ? <DailyScreen visible onClose={() => setDailyVisible(false)} /> : null}
     </View>

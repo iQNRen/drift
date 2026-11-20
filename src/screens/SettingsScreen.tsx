@@ -496,12 +496,25 @@ function Row({
       disabled={disabled}
       style={({ pressed }) => [styles.row, { opacity: disabled ? 0.4 : pressed ? 0.65 : 1 }]}
     >
-      <Text style={{ color: danger ? palette.danger : palette.text, fontSize: 14.5, fontWeight: '600' }}>
+      <Text
+        numberOfLines={1}
+        style={{
+          color: danger ? palette.danger : palette.text,
+          fontSize: 14.5,
+          fontWeight: '600',
+          flexShrink: 0,
+        }}
+      >
         {title}
       </Text>
       <View style={styles.rowRight}>
         {detail ? (
-          <Text style={{ color: palette.textMuted, fontSize: 12.5 }}>{detail}</Text>
+          <Text
+            numberOfLines={1}
+            style={{ color: palette.textMuted, fontSize: 12.5, flexShrink: 1 }}
+          >
+            {detail}
+          </Text>
         ) : null}
         <Text style={{ color: palette.textFaint, fontSize: 15 }}>›</Text>
       </View>

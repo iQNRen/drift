@@ -32,6 +32,7 @@ const zh = {
   'me.subtitle': '个人中心',
   'me.tagline': '你的私人阅读空间',
   'me.settingsDetail': '外观、数据、通知与更多偏好',
+  'me.migrateDetail': '扫码或生成二维码，换设备迁移订阅',
 
   // 通用
   'common.cancel': '取消',
@@ -412,6 +413,7 @@ const zh = {
   'article.aiNoReply': 'AI 没有返回内容，请再试一次。',
   'article.aiUnavailable': 'AI 暂时不可用，稍后再试',
   'article.noteThis': '记下这段话',
+  'article.askAi': '问 drift AI',
   'article.noteSaved': '已保存到笔记',
   'article.noteTitle': '笔记',
   'article.notePlaceholder': '写点什么…',
@@ -599,6 +601,7 @@ const en: Record<I18nKey, string> = {
   'me.subtitle': 'Personal center',
   'me.tagline': 'Your private reading space',
   'me.settingsDetail': 'Appearance, data, notifications & more',
+  'me.migrateDetail': 'Scan or generate a QR to migrate subscriptions',
 
   'common.cancel': 'Cancel',
   'common.confirm': 'OK',
@@ -976,6 +979,7 @@ const en: Record<I18nKey, string> = {
   'article.aiNoReply': 'AI returned nothing, try again.',
   'article.aiUnavailable': 'AI is unavailable, try again later',
   'article.noteThis': 'Note this',
+  'article.askAi': 'Ask drift AI',
   'article.noteSaved': 'Saved to notes',
   'article.noteTitle': 'Note',
   'article.notePlaceholder': 'Write something…',

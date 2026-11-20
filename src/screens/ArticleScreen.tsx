@@ -1,4 +1,4 @@
-import React, { createElement, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -14,7 +14,7 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  type PressableInstance,
+  type ViewInstance,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -64,7 +64,11 @@ export function ArticleScreen({
   const aiCacheRef = useRef(new Map<string, string[]>());
   // 询问 AI
   const [askSheet, setAskSheet] = useState<SheetState | null>(null);
-  const [askResult, setAskResult] = useState<{ question: string; answer: string } | null>(null);
+  const [askResult, setAskResult] = useState<{
+    question: string;
+    answer: string;
+    mode?: 'ask' | 'translate';
+  } | null>(null);
   const [asking, setAsking] = useState(false);
   // web 端选中文字 → 记笔记
   const [selectedText, setSelectedText] = useState<string | null>(null);
@@ -72,7 +76,7 @@ export function ArticleScreen({
   const [selAnchor, setSelAnchor] = useState<{ x: number; y: number } | null>(null);
   // 记笔记浮动按钮的 DOM 引用：点击按钮本身松手时会清空浏览器选区，
   // 需在 mouseup 监听里跳过按钮上的事件，避免把 selectedText 置空导致保存读不到文字
-  const selectionBarRef = useRef<PressableInstance | null>(null);
+  const selectionBarRef = useRef<ViewInstance | null>(null);
 
   // 卸载时停止朗读（换文章由 App 的 key=articleId 重挂载复位）
   useEffect(() => () => stopSpeaking(), []);
@@ -151,7 +155,7 @@ export function ArticleScreen({
         const vw = window.innerWidth || 0;
         const vh = window.innerHeight || 0;
         // 按钮出现在选区正下方，靠近文字；左右/上下夹紧避免超出屏幕
-        const left = Math.max(12, Math.min(rect.left, vw - 148));
+        const left = Math.max(12, Math.min(rect.left, vw - 260));
         const top = Math.min(rect.bottom + 8, vh - 56);
         setSelectedText(text);
         setSelAnchor({ x: left, y: top });
@@ -293,12 +297,36 @@ export function ArticleScreen({
     }
   };
 
+  const clearSelection = () => {
+    setSelectedText(null);
+    setSelAnchor(null);
+    if (Platform.OS === 'web') window.getSelection?.()?.removeAllRanges?.();
+  };
+
   const saveSelection = () => {
     if (!selectedText) return;
     addNote(selectedText, article, feed?.title ?? t('article.articleFallback'));
     showToast(t('article.noteSaved'));
-    setSelectedText(null);
-    if (Platform.OS === 'web') window.getSelection?.()?.removeAllRanges?.();
+    clearSelection();
+  };
+
+  const askSelection = () => {
+    if (!selectedText) return;
+    const text = selectedText;
+    clearSelection();
+    runAsk(text);
+  };
+
+  const translateSelection = async () => {
+    if (!selectedText) return;
+    const text = selectedText;
+    clearSelection();
+    try {
+      const out = await translateToChinese(text);
+      setAskResult({ question: text, answer: out, mode: 'translate' });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : t('article.translateFailed'));
+    }
   };
 
   // AI 要点展示：开启且成功 → AI 生成；否则回退本地
@@ -622,26 +650,40 @@ export function ArticleScreen({
         </Text>
       </ScrollView>
 
-      {/* web 选中文字 → 记笔记（浮动在选区下方） */}
+      {/* web 选中文字 → 浮动操作：记笔记 / 问 AI / 翻译（选区下方） */}
       {selectedText && selAnchor ? (
-        <Pressable
+        <View
           ref={selectionBarRef}
-          onPress={saveSelection}
-          style={({ pressed }) => [
+          style={[
             styles.selectionBar,
             {
               backgroundColor: palette.text,
               left: selAnchor.x,
               top: selAnchor.y,
-              opacity: pressed ? 0.85 : 1,
             },
           ]}
         >
-          <Ionicons name="bookmark" size={13} color={palette.bg} />
-          <Text style={{ color: palette.bg, fontSize: 12.5, fontWeight: '700' }}>
-            {t('article.noteThis')}
-          </Text>
-        </Pressable>
+          <SelectionAction
+            icon="bookmark"
+            label={t('article.noteThis')}
+            onPress={saveSelection}
+            palette={palette}
+          />
+          <View style={[styles.selectionDivider, { backgroundColor: palette.bg }]} />
+          <SelectionAction
+            icon="sparkles"
+            label={t('article.askAi')}
+            onPress={askSelection}
+            palette={palette}
+          />
+          <View style={[styles.selectionDivider, { backgroundColor: palette.bg }]} />
+          <SelectionAction
+            icon="language"
+            label={t('article.translate')}
+            onPress={translateSelection}
+            palette={palette}
+          />
+        </View>
       ) : null}
 
       <ActionSheet sheet={noteSheet} onClose={() => setNoteSheet(null)} />
@@ -664,7 +706,7 @@ export function ArticleScreen({
               <View style={styles.askPanelTitleWrap}>
                 <Ionicons name="sparkles" size={14} color={palette.accent} />
                 <Text style={[styles.askPanelTitle, { color: palette.text }]}>
-                  {t('article.aiAnswer')}
+                  {askResult?.mode === 'translate' ? t('article.translate') : t('article.aiAnswer')}
                 </Text>
               </View>
               <Pressable
@@ -703,6 +745,30 @@ export function ArticleScreen({
         </View>
       </Modal>
     </View>
+  );
+}
+
+function SelectionAction({
+  icon,
+  label,
+  onPress,
+  palette,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  palette: ReturnType<typeof useStore>['palette'];
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.selectionAction, { opacity: pressed ? 0.75 : 1 }]}
+    >
+      <Ionicons name={icon} size={13} color={palette.bg} />
+      <Text style={{ color: palette.bg, fontSize: 12.5, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -844,15 +910,26 @@ const styles = StyleSheet.create({
     position: 'absolute',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
     height: 38,
-    paddingHorizontal: 16,
+    paddingHorizontal: 6,
     borderRadius: 19,
     shadowColor: '#000000',
     shadowOpacity: 0.22,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
+  },
+  selectionAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    height: 38,
+  },
+  selectionDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 18,
+    opacity: 0.3,
   },
   askBackdrop: {
     flex: 1,
