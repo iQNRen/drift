@@ -19,6 +19,12 @@ const KINDS: { key: PluginKind; label: string }[] = [
   { key: 'hide_keyword', label: '关键词隐藏' },
 ];
 
+/** 内置示例规则：别人不知道怎么配，点「用这个」一键添加 */
+const DEMOS: { name: string; kind: PluginKind; from: string; to: string }[] = [
+  { name: '去掉「独家」', kind: 'title_rewrite', from: '独家', to: '' },
+  { name: '隐藏「广告」', kind: 'hide_keyword', from: '广告', to: '' },
+];
+
 export function PluginsScreen({
   visible,
   onClose,
@@ -87,6 +93,68 @@ export function PluginsScreen({
             {t('plugin.add')}
           </Text>
         </Pressable>
+
+        {/* 示例插件：不知道怎么配就看这里 */}
+        <View
+          style={[styles.demoCard, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        >
+          <View style={{ gap: 2 }}>
+            <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700' }}>
+              {t('plugin.demoTitle')}
+            </Text>
+            <Text style={{ color: palette.textMuted, fontSize: 11.5, lineHeight: 16 }}>
+              {t('plugin.demoDesc')}
+            </Text>
+          </View>
+          {DEMOS.map((d) => {
+            const added = plugins.some((p) => p.name === d.name && p.kind === d.kind);
+            return (
+              <View key={d.name} style={styles.demoRow}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ color: palette.text, fontSize: 12.5 }}>{d.name}</Text>
+                  <Text style={{ color: palette.textMuted, fontSize: 10.5, lineHeight: 14 }}>
+                    {d.kind === 'title_rewrite'
+                      ? t('plugin.demoRewrite', { from: d.from })
+                      : t('plugin.demoHide', { from: d.from })}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    addPlugin({
+                      name: d.name,
+                      desc:
+                        d.kind === 'title_rewrite'
+                          ? t('plugin.descRewrite')
+                          : t('plugin.descHide'),
+                      kind: d.kind,
+                      enabled: true,
+                      config: { from: d.from, to: d.to },
+                    });
+                    showToast(t('plugin.demoAdded'));
+                  }}
+                  disabled={added}
+                  style={({ pressed }) => [
+                    styles.demoBtn,
+                    {
+                      borderColor: added ? palette.border : palette.accent,
+                      opacity: added ? 0.5 : pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: added ? palette.textMuted : palette.accent,
+                      fontSize: 11.5,
+                      fontWeight: '600' as const,
+                    }}
+                  >
+                    {added ? t('plugin.demoAdded') : t('plugin.demoUse')}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
 
         {adding ? (
           <View style={[styles.form, { backgroundColor: palette.surface, borderColor: palette.border }]}>
@@ -235,9 +303,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 13,
-    borderRadius: radius.md,
-    minHeight: 46,
+    alignSelf: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+    minWidth: 140,
+    borderRadius: radius.pill,
+  },
+  demoCard: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg,
+    gap: space.sm,
+  },
+  demoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  demoBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   form: {
     borderRadius: radius.lg,
