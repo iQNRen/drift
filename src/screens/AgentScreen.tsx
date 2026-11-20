@@ -1016,7 +1016,7 @@ const styles = StyleSheet.create({
   },
   quickScroll: {
     flexGrow: 0,
-    flexShrink: 0,
+    width: '100%',
     maxHeight: 42,
   },
   quickRow: {
