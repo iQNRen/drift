@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   Linking,
   Platform,
   Pressable,
@@ -10,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import Constants from 'expo-constants';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
@@ -17,8 +19,10 @@ import { useStore } from '../store';
 import { radius, space, typeScale } from '../theme';
 
 type Kind = 'bug' | 'idea';
+type Attachment = { uri: string; kind: 'image' | 'video'; name: string };
 
 const REPO = 'https://github.com/iQNRen/drift/issues/new';
+const MAX_ATTACH = 4;
 
 export function FeedbackScreen({
   visible,
@@ -33,7 +37,40 @@ export function FeedbackScreen({
   const [kind, setKind] = useState<Kind>('bug');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const version = Constants.expoConfig?.version ?? '1.0.0';
+
+  const pickAttachments = async () => {
+    if (attachments.length >= MAX_ATTACH) {
+      showToast(t('feedback.attachLimit'));
+      return;
+    }
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      showToast(t('feedback.permDenied'));
+      return;
+    }
+    let result: ImagePicker.ImagePickerResult;
+    try {
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images', 'videos'],
+        allowsMultipleSelection: true,
+        selectionLimit: MAX_ATTACH - attachments.length,
+        quality: 0.7,
+      });
+    } catch {
+      showToast(t('feedback.attachFail'));
+      return;
+    }
+    if (result.canceled || !result.assets?.length) return;
+    const picked = result.assets.map((asset, index): Attachment => {
+      const isVideo = asset.type === 'video';
+      const ext = isVideo ? 'mp4' : 'jpg';
+      const name = asset.fileName ?? `附件-${index + 1}.${ext}`;
+      return { uri: asset.uri, kind: isVideo ? 'video' : 'image', name };
+    });
+    setAttachments((prev) => [...prev, ...picked].slice(0, MAX_ATTACH));
+  };
 
   const submit = () => {
     if (!title.trim() || !body.trim()) {
@@ -41,9 +78,16 @@ export function FeedbackScreen({
       return;
     }
     const env = `\n\n---\nDrift v${version} · ${Platform.OS} · ${Platform.Version}`;
+    // GitHub issue 无法直接接收本地文件（匿名），列出附件并引导提交页拖拽上传
+    const attach =
+      attachments.length > 0
+        ? `\n\n---\n${t('feedback.attachSection')}：\n${attachments
+            .map((a) => `- ${a.kind === 'image' ? '📷' : '🎬'} ${a.name}`)
+            .join('\n')}\n${t('feedback.attachHint')}`
+        : '';
     const issueTitle = `[${kind === 'bug' ? t('feedback.bugLabel') : t('feedback.ideaLabel')}] ${title.trim()}`;
     const url = `${REPO}?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(
-      body.trim() + env
+      body.trim() + env + attach
     )}`;
     Linking.openURL(url)
       .then(onClose)
@@ -146,6 +190,64 @@ export function FeedbackScreen({
           />
         </View>
 
+        {/* 图片 / 视频附件（提交后引导拖拽上传到 GitHub） */}
+        <View style={{ gap: space.sm }}>
+          <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '600' }}>
+            {t('feedback.attachLabel')}
+          </Text>
+          <View style={styles.attachRow}>
+            {attachments.map((attach, index) => (
+              <View
+                key={`${attach.uri}-${index}`}
+                style={[styles.attachItem, { borderColor: palette.border }]}
+              >
+                {attach.kind === 'image' ? (
+                  <Image source={{ uri: attach.uri }} style={styles.attachThumb} resizeMode="cover" />
+                ) : (
+                  <View
+                    style={[
+                      styles.attachThumb,
+                      styles.videoThumb,
+                      { backgroundColor: palette.surfaceAlt },
+                    ]}
+                  >
+                    <Ionicons name="videocam" size={22} color={palette.textMuted} />
+                  </View>
+                )}
+                <Pressable
+                  onPress={() =>
+                    setAttachments((prev) => prev.filter((_, i) => i !== index))
+                  }
+                  hitSlop={6}
+                  style={[styles.attachRemove, { backgroundColor: palette.danger }]}
+                >
+                  <Ionicons name="close" size={12} color={palette.accentText} />
+                </Pressable>
+                <Text numberOfLines={1} style={[styles.attachName, { color: palette.textMuted }]}>
+                  {attach.name}
+                </Text>
+              </View>
+            ))}
+            {attachments.length < MAX_ATTACH ? (
+              <Pressable
+                onPress={pickAttachments}
+                style={({ pressed }) => [
+                  styles.attachAdd,
+                  { borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Ionicons name="add" size={20} color={palette.accent} />
+                <Text style={{ color: palette.accent, fontSize: 10, fontWeight: '600' }}>
+                  {t('feedback.attachAdd')}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <Text style={{ color: palette.textFaint, fontSize: 10.5, lineHeight: 16 }}>
+            {t('feedback.attachHint')}
+          </Text>
+        </View>
+
         <Pressable
           onPress={submit}
           style={({ pressed }) => [
@@ -211,6 +313,51 @@ const styles = StyleSheet.create({
   bodyInput: {
     minHeight: 140,
     textAlignVertical: 'top',
+  },
+  attachRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.sm,
+  },
+  attachItem: {
+    width: 86,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 3,
+    gap: 4,
+  },
+  attachThumb: {
+    width: '100%',
+    height: 68,
+    borderRadius: radius.sm,
+  },
+  videoThumb: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachRemove: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachName: {
+    fontSize: 9.5,
+    paddingHorizontal: 2,
+  },
+  attachAdd: {
+    width: 86,
+    height: 86,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
   },
   submit: {
     flexDirection: 'row',
