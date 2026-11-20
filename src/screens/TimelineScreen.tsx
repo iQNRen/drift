@@ -174,6 +174,33 @@ export function TimelineScreen({
         ? t('timeline.countAll', { unread: unreadCount, feeds: feeds.length })
         : t('timeline.countAllRead', { feeds: feeds.length });
 
+  // 搜索联想：订阅源 / 作者 / 文章标题实时匹配，点按直接填入查询
+  const suggestions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!searchOpen || !q) return [] as { type: 'feed' | 'author' | 'article'; text: string }[];
+    const out: { type: 'feed' | 'author' | 'article'; text: string }[] = [];
+    feeds.forEach((f) => {
+      if (f.title.toLowerCase().includes(q)) out.push({ type: 'feed', text: f.title });
+    });
+    const authors = new Set<string>();
+    articles.forEach((a) => {
+      const author = (a.author ?? '').trim();
+      if (author && author.toLowerCase().includes(q)) authors.add(author);
+    });
+    authors.forEach((a) => out.push({ type: 'author', text: a }));
+    articles.forEach((a) => {
+      if (a.title.toLowerCase().includes(q)) out.push({ type: 'article', text: a.title });
+    });
+    const seen = new Set<string>();
+    return out
+      .filter((s) => {
+        if (seen.has(s.text)) return false;
+        seen.add(s.text);
+        return true;
+      })
+      .slice(0, 6);
+  }, [query, searchOpen, feeds, articles]);
+
   const closeSearch = () => {
     setSearchOpen(false);
     setQuery('');
@@ -382,6 +409,53 @@ export function TimelineScreen({
                     {t('timeline.searchCancel')}
                   </Text>
                 </Pressable>
+              </View>
+            ) : null}
+
+            {/* 搜索提示：订阅源 / 作者 / 文章标题实时联想，点按直接填入 */}
+            {searchOpen && suggestions.length > 0 ? (
+              <View
+                style={[
+                  styles.suggestCard,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                {suggestions.map((s, index) => (
+                  <React.Fragment key={`${s.type}-${s.text}`}>
+                    {index > 0 ? (
+                      <View style={[styles.suggestDivider, { backgroundColor: palette.border }]} />
+                    ) : null}
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setQuery(s.text);
+                        resetRenderLimit();
+                      }}
+                      style={({ pressed }) => [
+                        styles.suggestRow,
+                        { opacity: pressed ? 0.6 : 1 },
+                      ]}
+                    >
+                      <Ionicons
+                        name={
+                          s.type === 'feed'
+                            ? 'albums-outline'
+                            : s.type === 'author'
+                              ? 'person-outline'
+                              : 'document-text-outline'
+                        }
+                        size={13}
+                        color={palette.accent}
+                      />
+                      <Text numberOfLines={1} style={[styles.suggestText, { color: palette.text }]}>
+                        {s.text}
+                      </Text>
+                      <Text style={{ color: palette.textFaint, fontSize: 10 }}>
+                        {t(`search.suggest.${s.type}`)}
+                      </Text>
+                    </Pressable>
+                  </React.Fragment>
+                ))}
               </View>
             ) : null}
 
@@ -905,6 +979,28 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13.5,
     paddingVertical: 0,
+  },
+  suggestCard: {
+    marginHorizontal: space.xl,
+    marginTop: 6,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  suggestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: space.md,
+    paddingVertical: 9,
+  },
+  suggestText: {
+    flex: 1,
+    fontSize: 12.5,
+  },
+  suggestDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 34,
   },
   sourceTabs: {
     flexDirection: 'row',
