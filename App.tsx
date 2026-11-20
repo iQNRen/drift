@@ -42,7 +42,7 @@ function Root() {
     palette,
     isDark,
     articles,
-    toggleRead,
+    markArticleRead,
     ready,
     getSnapshot,
     applyBackup,
@@ -101,12 +101,13 @@ function Root() {
   const openArticle = useCallback(
     (id: string) => {
       const target = articles.find((a) => a.id === id);
-      if (target && !target.read) toggleRead(id);
+      // 打开即置已读并记录 readAt（幂等，供用户画像/协同过滤时间加权）
+      if (target) markArticleRead(id);
       logEvent('article_open', { id });
       recordArticleRead();
       setArticleId(id);
     },
-    [articles, toggleRead, recordArticleRead]
+    [articles, markArticleRead, recordArticleRead]
   );
 
   const unread = articles.filter((a) => !a.read).length;

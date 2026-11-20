@@ -41,10 +41,50 @@ export function StatsScreen({
   visible: boolean;
   onClose: () => void;
 }) {
-  const { palette, usageStats } = useStore();
+  const { palette, usageStats, articles, feeds, categories, notes } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<StatsTab>('week');
+
+  const feedById = useMemo(() => new Map(feeds.map((f) => [f.id, f])), [feeds]);
+  const catById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+
+  // 最爱读的来源 TOP5（按已读文章数）
+  const topFeeds = useMemo(() => {
+    const m = new Map<string, number>();
+    articles.forEach((a) => {
+      if (a.read) m.set(a.feedId, (m.get(a.feedId) ?? 0) + 1);
+    });
+    return [...m.entries()]
+      .map(([feedId, count]) => ({ feed: feedById.get(feedId), count }))
+      .filter((x) => x.feed)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+  }, [articles, feedById]);
+
+  // 内容分类偏好（已读文章按分类占比）
+  const catPref = useMemo(() => {
+    const m = new Map<string, number>();
+    let total = 0;
+    articles.forEach((a) => {
+      if (!a.read) return;
+      const cid = feedById.get(a.feedId)?.categoryId ?? '__none__';
+      m.set(cid, (m.get(cid) ?? 0) + 1);
+      total++;
+    });
+    if (!total) return [];
+    return [...m.entries()]
+      .map(([cid, count]) => ({
+        name: cid === '__none__' ? t('stats.uncat') : (catById.get(cid) ?? t('stats.uncat')),
+        count,
+        pct: count / total,
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+  }, [articles, feedById, catById, t]);
+
+  const starredCount = articles.filter((a) => a.starred).length;
+  const noteCount = notes.length;
 
   const today = useMemo(() => dateKey(new Date()), []);
   const range = useMemo<UsageStat[]>(() => {
@@ -300,6 +340,95 @@ export function StatsScreen({
           </Text>
         </View>
 
+        {/* 阅读画像：让用户发现自己喜欢看什么、偏向什么 */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.profile')}</Text>
+          <Text style={{ color: palette.textMuted, fontSize: 11.5, lineHeight: 17 }}>
+            {t('stats.profileDesc')}
+          </Text>
+
+          {/* 最爱读的来源 */}
+          <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.topFeeds')}</Text>
+          {topFeeds.length === 0 ? (
+            <Text style={{ color: palette.textFaint, fontSize: 12 }}>{t('stats.topFeedsEmpty')}</Text>
+          ) : (
+            <View style={{ gap: 8 }}>
+              {topFeeds.map((x) => (
+                <View key={x.feed!.id} style={{ gap: 3 }}>
+                  <View style={styles.prefRow}>
+                    <Text numberOfLines={1} style={[styles.prefLabel, { color: palette.text }]}>
+                      {x.feed!.title}
+                    </Text>
+                    <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                      {t('stats.articleCount', { n: x.count })}
+                    </Text>
+                  </View>
+                  <View style={[styles.prefTrack, { backgroundColor: palette.surfaceAlt }]}>
+                    <View
+                      style={[
+                        styles.prefFill,
+                        {
+                          width: `${(x.count / (topFeeds[0]?.count ?? 1)) * 100}%`,
+                          backgroundColor: palette.accent,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {/* 内容分类偏好 */}
+          <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.catPref')}</Text>
+          {catPref.length === 0 ? (
+            <Text style={{ color: palette.textFaint, fontSize: 12 }}>{t('stats.catPrefEmpty')}</Text>
+          ) : (
+            <View style={{ gap: 8 }}>
+              {catPref.map((c) => (
+                <View key={c.name} style={{ gap: 3 }}>
+                  <View style={styles.prefRow}>
+                    <Text numberOfLines={1} style={[styles.prefLabel, { color: palette.text }]}>
+                      {c.name}
+                    </Text>
+                    <Text style={{ color: palette.textMuted, fontSize: 11 }}>
+                      {Math.round(c.pct * 100)}%
+                    </Text>
+                  </View>
+                  <View style={[styles.prefTrack, { backgroundColor: palette.surfaceAlt }]}>
+                    <View
+                      style={[
+                        styles.prefFill,
+                        {
+                          width: `${Math.max(c.pct * 100, 2)}%`,
+                          backgroundColor: palette.accent,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {/* 收藏 & 笔记倾向 */}
+          <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.savedNotePref')}</Text>
+          <View style={styles.savedRow}>
+            <View style={[styles.savedChip, { backgroundColor: palette.surfaceAlt }]}>
+              <Ionicons name="star" size={13} color={palette.accent} />
+              <Text style={{ color: palette.text, fontSize: 12 }}>
+                {t('stats.starredCount', { n: starredCount })}
+              </Text>
+            </View>
+            <View style={[styles.savedChip, { backgroundColor: palette.surfaceAlt }]}>
+              <Ionicons name="create-outline" size={13} color={palette.accent} />
+              <Text style={{ color: palette.text, fontSize: 12 }}>
+                {t('stats.noteCount', { n: noteCount })}
+              </Text>
+            </View>
+          </View>
+        </View>
+
         {usageStats.length === 0 ? (
           <Text style={{ color: palette.textMuted, fontSize: 12.5, lineHeight: 18, textAlign: 'center' }}>
             {t('stats.noData')}
@@ -411,5 +540,41 @@ const styles = StyleSheet.create({
   },
   barLabel: {
     fontSize: 9,
+  },
+  subTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: space.sm,
+  },
+  prefRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
+  prefLabel: {
+    flex: 1,
+    fontSize: 12.5,
+  },
+  prefTrack: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  prefFill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  savedRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  savedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
   },
 });

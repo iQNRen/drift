@@ -30,6 +30,8 @@ export type Article = {
   cover: string | null;
   read: boolean;
   starred: boolean;
+  /** 最近一次阅读时间戳（打开文章时记录，供协同过滤/画像时间加权） */
+  readAt?: number;
   /** 收藏后归档（默认 false，不占「全部」列表） */
   archived?: boolean;
 };

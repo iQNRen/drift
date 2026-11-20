@@ -84,6 +84,8 @@ type StoreValue = {
   setAiConfig: (config: AiConfig) => void;
   refreshAll: () => Promise<void>;
   toggleRead: (id: string) => void;
+  /** 打开文章：置已读并记录 readAt（幂等，供画像/协同过滤时间加权） */
+  markArticleRead: (id: string) => void;
   toggleStar: (id: string) => void;
   markAllRead: () => void;
   setThemeMode: (mode: ThemeMode) => void;
@@ -857,6 +859,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const markArticleRead = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      articles: prev.articles.map((a) =>
+        a.id === id ? { ...a, read: true, readAt: Date.now() } : a
+      ),
+    }));
+  }, []);
+
   const toggleStar = useCallback((id: string) => {
     setState((prev) => ({
       ...prev,
@@ -1104,6 +1115,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setAiConfig,
       refreshAll,
       toggleRead,
+      markArticleRead,
       toggleStar,
       markAllRead,
       setThemeMode,
@@ -1188,6 +1200,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setFeedCategory,
       refreshAll,
       toggleRead,
+      markArticleRead,
       toggleStar,
       markAllRead,
       setThemeMode,
