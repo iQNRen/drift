@@ -80,27 +80,39 @@ function buildContext(groups: DailyGroup[]): string {
   )}\n\n请基于这些知识点生成今日速览，突出真正有用的知识与结论。`;
 }
 
-/** 本地兜底：聚合知识点 + 按源分组的结构化文本（DailyScreen 会按行渲染） */
+/** 句子收尾统一成中文句号/去掉多余句号，便于拼接成连贯段落 */
+function tidySentence(text: string): string {
+  const trimmed = text.trim().replace(/[。.；;！!]+$/, '');
+  return trimmed;
+}
+
+/** 本地兜底：报纸头版式汇总——导语、头条、分板块连贯叙述、收束 */
 function fallbackContent(groups: DailyGroup[]): string {
-  const allPoints: string[] = [];
-  groups.forEach((g) => {
-    g.items.forEach((a) => {
-      extractKeyPoints(a.content || a.summary, 1).forEach((p) => {
-        if (allPoints.length < 3) allPoints.push(p);
-      });
-    });
-  });
-  const head =
-    allPoints.length > 0
-      ? `今日知识速览：\n${allPoints.map((p, i) => `${i + 1}) ${p}`).join('\n')}\n\n`
-      : '';
+  const total = groups.reduce((sum, g) => sum + g.items.length, 0);
+  const feedCount = groups.length;
+  const lead = `今日共更新 ${total} 篇内容，来自 ${feedCount} 个订阅源。`;
+
+  // 头条：最新入库的第一篇
+  const headArticle = groups[0]?.items[0];
+  const headSection = headArticle
+    ? `【今日头条】\n《${headArticle.title}》——${tidySentence(knowledgeOf(headArticle))}。`
+    : '';
+
+  // 每个订阅源一个板块，知识点串成连贯叙述
   const sections = groups
     .map((g) => {
-      const items = g.items.map((a) => articleLine(a)).join('\n');
-      return `【${g.feed.title}】\n${items}`;
+      const points = g.items
+        .slice(0, 4)
+        .map((a) => tidySentence(knowledgeOf(a)))
+        .filter(Boolean);
+      if (points.length === 0) return '';
+      return `【${g.feed.title}】\n${g.feed.title}方面，${points.join('；')}。`;
     })
+    .filter(Boolean)
     .join('\n\n');
-  return `${head}${sections}`;
+
+  const tail = `以上就是今天全部内容的汇总，共 ${total} 篇，来自 ${feedCount} 个订阅源。`;
+  return [lead, headSection, sections, tail].filter(Boolean).join('\n\n');
 }
 
 /** 生成今日日报（AI 优先，失败回退本地知识点列表） */

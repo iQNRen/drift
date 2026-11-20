@@ -245,10 +245,10 @@ export function DailyScreen({
                     <Text
                       key={index}
                       style={{
-                        color: isDigestTitle ? palette.text : palette.textMuted,
-                        fontSize: isDigestTitle ? 13 : 12.5,
+                        color: palette.text,
+                        fontSize: 13,
                         fontWeight: isDigestTitle ? '800' : '400',
-                        lineHeight: 20,
+                        lineHeight: 21,
                       }}
                     >
                       {line.text}
