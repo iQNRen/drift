@@ -63,6 +63,12 @@ type StoreValue = {
   setFeedCategory: (feedId: string, categoryId: string | null) => void;
   addNote: (text: string, article: Article, feedTitle: string) => void;
   removeNote: (id: string) => void;
+  toggleArchiveArticle: (id: string) => void;
+  toggleArchiveNote: (id: string) => void;
+  setNoteCategory: (id: string, categoryId: string | null) => void;
+  addNoteCategory: (name: string) => string;
+  removeNoteCategory: (id: string) => void;
+  noteCategories: Category[];
   trash: TrashItem[];
   moveArticleToTrash: (id: string) => void;
   removeNoteToTrash: (id: string) => void;
@@ -128,6 +134,7 @@ function initialState(): AppState {
     notifyChannels: [],
     trash: [],
     usageStats: [],
+    noteCategories: [],
   };
 }
 
@@ -182,6 +189,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           notifyChannels: stored.notifyChannels ?? [],
           trash: stored.trash ?? [],
           usageStats: stored.usageStats ?? [],
+          noteCategories: stored.noteCategories ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
           aiConfig: stored.aiConfig ?? EMPTY_AI,
@@ -856,6 +864,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const toggleArchiveArticle = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      articles: prev.articles.map((a) => (a.id === id ? { ...a, archived: !a.archived } : a)),
+    }));
+  }, []);
+
+  const toggleArchiveNote = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      notes: (prev.notes ?? []).map((n) => (n.id === id ? { ...n, archived: !n.archived } : n)),
+    }));
+  }, []);
+
+  const setNoteCategory = useCallback((id: string, categoryId: string | null) => {
+    setState((prev) => ({
+      ...prev,
+      notes: (prev.notes ?? []).map((n) => (n.id === id ? { ...n, categoryId } : n)),
+    }));
+  }, []);
+
+  const addNoteCategory = useCallback((name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return '';
+    const existing = stateRef.current.noteCategories?.find(
+      (c) => c.name.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (existing) return existing.id;
+    const category: Category = {
+      id: `ncat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+    };
+    setState((prev) => ({
+      ...prev,
+      noteCategories: [...(prev.noteCategories ?? []), category],
+    }));
+    return category.id;
+  }, []);
+
+  const removeNoteCategory = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      noteCategories: (prev.noteCategories ?? []).filter((c) => c.id !== id),
+      notes: (prev.notes ?? []).map((n) => (n.categoryId === id ? { ...n, categoryId: null } : n)),
+    }));
+  }, []);
+
   const markAllRead = useCallback(() => {
     setState((prev) => ({
       ...prev,
@@ -1028,6 +1083,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setFeedCategory,
       addNote,
       removeNote,
+      toggleArchiveArticle,
+      toggleArchiveNote,
+      setNoteCategory,
+      addNoteCategory,
+      removeNoteCategory,
+      noteCategories: state.noteCategories ?? [],
       trash: state.trash ?? [],
       moveArticleToTrash,
       removeNoteToTrash,
@@ -1087,6 +1148,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.themeMode,
       addNote,
       removeNote,
+      toggleArchiveArticle,
+      toggleArchiveNote,
+      setNoteCategory,
+      addNoteCategory,
+      removeNoteCategory,
+      state.noteCategories,
       state.trash,
       moveArticleToTrash,
       removeNoteToTrash,

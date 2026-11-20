@@ -30,6 +30,8 @@ export type Article = {
   cover: string | null;
   read: boolean;
   starred: boolean;
+  /** 收藏后归档（默认 false，不占「全部」列表） */
+  archived?: boolean;
 };
 
 export type ReaderFont = 'small' | 'normal' | 'large';
@@ -41,6 +43,10 @@ export type Note = {
   feedTitle: string;
   text: string;
   createdAt: number;
+  /** 笔记自定义分类（指向 noteCategories） */
+  categoryId?: string | null;
+  /** 归档（默认 false） */
+  archived?: boolean;
 };
 
 /** 回收站条目：删除的收藏文章或笔记快照，可恢复或彻底删除 */
@@ -189,6 +195,8 @@ export type AppState = {
   trash?: TrashItem[];
   /** 按天聚合的使用统计 */
   usageStats?: UsageStat[];
+  /** 笔记自定义分类（独立于订阅源分类） */
+  noteCategories?: Category[];
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';

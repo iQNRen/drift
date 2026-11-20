@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Animated,
   PanResponder,
@@ -24,7 +24,6 @@ export type SwipeAction = {
 };
 
 const ACTION_WIDTH = 72;
-const OPEN_X = -ACTION_WIDTH * 2 - 8;
 const THRESHOLD = 30;
 
 export function SwipeableRow({
@@ -35,13 +34,16 @@ export function SwipeableRow({
   actions: SwipeAction[];
 }) {
   const { palette } = useStore();
-  const translateX = useRef(new Animated.Value(0)).current;
+  // react-hooks/refs：渲染期读 ref.current 会破坏更新，用 useState 惰性持有 Animated.Value
+  const [translateX] = useState(() => new Animated.Value(0));
   const openRef = useRef(false);
+  const actionWidth = actions.length * ACTION_WIDTH;
+  const openX = -actionWidth - 8;
 
   const settle = (open: boolean) => {
     openRef.current = open;
     Animated.spring(translateX, {
-      toValue: open ? OPEN_X : 0,
+      toValue: open ? openX : 0,
       useNativeDriver: true,
       bounciness: 4,
       speed: 22,
@@ -50,6 +52,8 @@ export function SwipeableRow({
 
   const pan = useMemo(
     () =>
+      // react-hooks/refs：PanResponder 闭包引用 openRef，静态分析保守判定，实际只在手势回调读
+      // eslint-disable-next-line react-hooks/refs
       PanResponder.create({
         onMoveShouldSetPanResponder: (_evt, gesture) =>
           Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
@@ -57,12 +61,12 @@ export function SwipeableRow({
           translateX.stopAnimation();
         },
         onPanResponderMove: (_evt: GestureResponderEvent, gesture: PanResponderGestureState) => {
-          const start = openRef.current ? OPEN_X : 0;
-          const next = Math.min(0, Math.max(OPEN_X - 10, start + gesture.dx));
+          const start = openRef.current ? openX : 0;
+          const next = Math.min(0, Math.max(openX - 10, start + gesture.dx));
           translateX.setValue(next);
         },
         onPanResponderRelease: (_evt, gesture) => {
-          const start = openRef.current ? OPEN_X : 0;
+          const start = openRef.current ? openX : 0;
           const next = start + gesture.dx;
           if (next < -THRESHOLD) {
             settle(true);
@@ -73,15 +77,13 @@ export function SwipeableRow({
         onPanResponderTerminate: () => settle(openRef.current),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [translateX]
+    [translateX, openX]
   );
 
   const runAction = (action: SwipeAction) => {
     action.onPress();
     settle(false);
   };
-
-  const actionWidth = actions.length * ACTION_WIDTH;
 
   return (
     <View style={styles.wrap}>
