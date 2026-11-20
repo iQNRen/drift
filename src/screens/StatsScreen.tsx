@@ -7,7 +7,7 @@ import { useStore } from '../store';
 import { radius, space, typeScale } from '../theme';
 import type { UsageStat } from '../types';
 
-type StatsTab = 'today' | 'week' | 'month' | 'year';
+type StatsTab = 'today' | 'week' | 'month' | 'year' | 'custom';
 
 function dateKey(d: Date): string {
   const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
@@ -45,6 +45,15 @@ export function StatsScreen({
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<StatsTab>('week');
+  // 自定义时间范围（用户自选起始~结束）
+  const [customStart, setCustomStart] = useState<Date | null>(null);
+  const [customEnd, setCustomEnd] = useState<Date | null>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [pickerTarget, setPickerTarget] = useState<'start' | 'end'>('start');
+  const [viewYm, setViewYm] = useState(() => {
+    const d = new Date();
+    return { y: d.getFullYear(), m: d.getMonth() };
+  });
 
   const feedById = useMemo(() => new Map(feeds.map((f) => [f.id, f])), [feeds]);
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
@@ -101,8 +110,16 @@ export function StatsScreen({
       return usageStats.filter((s) => days.has(s.date));
     }
     if (tab === 'month') return usageStats.filter((s) => s.date.startsWith(today.slice(0, 7)));
-    return usageStats.filter((s) => s.date.startsWith(today.slice(0, 4)));
-  }, [tab, usageStats, today]);
+    if (tab === 'year') return usageStats.filter((s) => s.date.startsWith(today.slice(0, 4)));
+    // 自定义范围：起始~结束（含两端，YYYY-MM-DD 字符串可直接比较）
+    if (tab === 'custom') {
+      if (!customStart || !customEnd) return [];
+      const s = dateKey(customStart);
+      const e = dateKey(customEnd);
+      return usageStats.filter((st) => st.date >= s && st.date <= e);
+    }
+    return [];
+  }, [tab, usageStats, today, customStart, customEnd]);
 
   const total = useMemo(
     () =>
@@ -126,6 +143,45 @@ export function StatsScreen({
   // 柱状数据：年度按 12 月；月度按周聚合（不每天显示，保留整月走势）；今日/周按天
   const bars = useMemo<{ label: string; value: number }[]>(() => {
     const now = new Date();
+    if (tab === 'custom') {
+      if (!customStart || !customEnd) return [];
+      const spanDays = Math.round((customEnd.getTime() - customStart.getTime()) / 86400000) + 1;
+      const byKey = new Map(range.map((s) => [s.date, s.openMs]));
+      const out: { label: string; value: number }[] = [];
+      if (spanDays <= 31) {
+        for (let d = new Date(customStart); d <= customEnd; d.setDate(d.getDate() + 1)) {
+          out.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, value: byKey.get(dateKey(d)) ?? 0 });
+        }
+      } else if (spanDays <= 92) {
+        for (let d = new Date(customStart); d <= customEnd; d.setDate(d.getDate() + 7)) {
+          let v = 0;
+          for (let i = 0; i < 7; i++) {
+            const dd = new Date(d);
+            dd.setDate(d.getDate() + i);
+            if (dd > customEnd) break;
+            v += byKey.get(dateKey(dd)) ?? 0;
+          }
+          out.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, value: v });
+        }
+      } else {
+        const months: { y: number; m: number }[] = [];
+        const cur = new Date(customStart);
+        while (cur <= customEnd) {
+          months.push({ y: cur.getFullYear(), m: cur.getMonth() });
+          cur.setMonth(cur.getMonth() + 1);
+        }
+        for (const { y, m } of months) {
+          let v = 0;
+          for (let d = 1; d <= 31; d++) {
+            const dd = new Date(y, m, d);
+            if (dd > customEnd) break;
+            v += byKey.get(dateKey(dd)) ?? 0;
+          }
+          out.push({ label: `${m + 1}月`, value: v });
+        }
+      }
+      return out;
+    }
     if (tab === 'year') {
       const months = new Array(12).fill(0) as number[];
       for (const s of range) {
@@ -164,7 +220,7 @@ export function StatsScreen({
       });
     }
     return days;
-  }, [tab, range, usageStats]);
+  }, [tab, range, usageStats, customStart, customEnd]);
 
   const maxBar = Math.max(...bars.map((b) => b.value), 1);
 
@@ -220,6 +276,7 @@ export function StatsScreen({
               ['week', t('stats.week')],
               ['month', t('stats.month')],
               ['year', t('stats.year')],
+              ['custom', t('stats.custom')],
             ] as [StatsTab, string][]
           ).map(([key, label]) => {
             const active = tab === key;
@@ -228,7 +285,16 @@ export function StatsScreen({
                 key={key}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                onPress={() => setTab(key)}
+                onPress={() => {
+                  if (key === 'custom') {
+                    const ref = customEnd ?? customStart ?? new Date();
+                    setViewYm({ y: ref.getFullYear(), m: ref.getMonth() });
+                    setCustomOpen(true);
+                  } else {
+                    setCustomOpen(false);
+                    setTab(key);
+                  }
+                }}
                 style={[styles.segItem, active && { backgroundColor: palette.surface }]}
               >
                 <Text
@@ -244,6 +310,97 @@ export function StatsScreen({
             );
           })}
         </View>
+
+        {/* 自定义时间范围面板：用户自选起始~结束日期 */}
+        {customOpen ? (
+          <View
+            style={[styles.customPanel, { backgroundColor: palette.surface, borderColor: palette.border }]}
+          >
+            <Text style={[styles.sectionTitle, { color: palette.text }]}>
+              {t('stats.customRange')}
+            </Text>
+            <View style={styles.customRow}>
+              <Pressable
+                style={[
+                  styles.customField,
+                  { backgroundColor: palette.surfaceAlt, borderColor: pickerTarget === 'start' ? palette.accent : palette.border },
+                ]}
+                onPress={() => setPickerTarget('start')}
+              >
+                <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>
+                  {t('stats.customStart')}
+                </Text>
+                <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700' }}>
+                  {customStart ? dateKey(customStart) : t('stats.pickDate')}
+                </Text>
+              </Pressable>
+              <Text style={{ color: palette.textFaint, fontSize: 12 }}>—</Text>
+              <Pressable
+                style={[
+                  styles.customField,
+                  { backgroundColor: palette.surfaceAlt, borderColor: pickerTarget === 'end' ? palette.accent : palette.border },
+                ]}
+                onPress={() => setPickerTarget('end')}
+              >
+                <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>
+                  {t('stats.customEnd')}
+                </Text>
+                <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700' }}>
+                  {customEnd ? dateKey(customEnd) : t('stats.pickDate')}
+                </Text>
+              </Pressable>
+            </View>
+
+            <MonthGrid
+              year={viewYm.y}
+              month={viewYm.m}
+              onPick={(d) => {
+                if (pickerTarget === 'start') {
+                  setCustomStart(d);
+                  if (customEnd && d > customEnd) setCustomEnd(null);
+                } else {
+                  setCustomEnd(d);
+                  if (customStart && d < customStart) setCustomStart(d);
+                }
+              }}
+              onPrev={() =>
+                setViewYm((v) => (v.m === 0 ? { y: v.y - 1, m: 11 } : { y: v.y, m: v.m - 1 }))
+              }
+              onNext={() =>
+                setViewYm((v) => (v.m === 11 ? { y: v.y + 1, m: 0 } : { y: v.y, m: v.m + 1 }))
+              }
+              selected={pickerTarget === 'start' ? customStart : customEnd}
+              start={customStart}
+              end={customEnd}
+            />
+
+            <View style={styles.customActions}>
+              <Pressable
+                style={[styles.customBtn, { backgroundColor: palette.surfaceAlt }]}
+                onPress={() => setCustomOpen(false)}
+              >
+                <Text style={{ color: palette.text, fontSize: 12.5, fontWeight: '600' }}>
+                  {t('stats.cancel')}
+                </Text>
+              </Pressable>
+              <Pressable
+                disabled={!customStart || !customEnd}
+                style={[
+                  styles.customBtn,
+                  { backgroundColor: palette.accent, opacity: customStart && customEnd ? 1 : 0.5 },
+                ]}
+                onPress={() => {
+                  setTab('custom');
+                  setCustomOpen(false);
+                }}
+              >
+                <Text style={{ color: palette.accentText, fontSize: 12.5, fontWeight: '700' }}>
+                  {t('stats.apply')}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
 
         {/* 汇总卡片 */}
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
@@ -439,6 +596,95 @@ export function StatsScreen({
   );
 }
 
+/** 月历网格：自建跨平台日期选择，点击选日期、可翻月（无第三方依赖） */
+function MonthGrid({
+  year,
+  month,
+  onPick,
+  onPrev,
+  onNext,
+  selected,
+  start,
+  end,
+}: {
+  year: number;
+  month: number;
+  onPick: (d: Date) => void;
+  onPrev: () => void;
+  onNext: () => void;
+  selected: Date | null;
+  start: Date | null;
+  end: Date | null;
+}) {
+  const { palette } = useStore();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const startWeekday = new Date(year, month, 1).getDay();
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < startWeekday; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+  const inRange = (d: Date) => {
+    if (!start || !end) return false;
+    const k = dateKey(d);
+    return k >= dateKey(start) && k <= dateKey(end);
+  };
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={styles.monthNav}>
+        <Pressable onPress={onPrev} hitSlop={8}>
+          <Ionicons name="chevron-back" size={18} color={palette.text} />
+        </Pressable>
+        <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700' }}>
+          {year}年{month + 1}月
+        </Text>
+        <Pressable onPress={onNext} hitSlop={8}>
+          <Ionicons name="chevron-forward" size={18} color={palette.text} />
+        </Pressable>
+      </View>
+      <View style={styles.monthWeek}>
+        {weekdays.map((w) => (
+          <Text
+            key={w}
+            style={{ flex: 1, textAlign: 'center', color: palette.textFaint, fontSize: 10 }}
+          >
+            {w}
+          </Text>
+        ))}
+      </View>
+      <View style={styles.monthGrid}>
+        {cells.map((d, i) => {
+          if (d === null) return <View key={i} style={styles.dayCell} />;
+          const date = new Date(year, month, d);
+          const isSel = selected != null && dateKey(selected) === dateKey(date);
+          const inR = inRange(date);
+          return (
+            <Pressable key={i} style={styles.dayCell} onPress={() => onPick(date)}>
+              <View
+                style={[
+                  styles.dayInner,
+                  inR && !isSel && { backgroundColor: palette.accentSoft },
+                  isSel && { backgroundColor: palette.accent },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: isSel ? palette.accentText : palette.text,
+                    fontSize: 12,
+                    fontWeight: isSel ? '700' : '500',
+                  }}
+                >
+                  {d}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   overlay: {
     position: 'absolute',
@@ -576,5 +822,59 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radius.pill,
+  },
+  customPanel: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg,
+    gap: space.md,
+  },
+  customRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  customField: {
+    flex: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  monthNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  monthWeek: {
+    flexDirection: 'row',
+  },
+  monthGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  dayCell: {
+    width: `${100 / 7}%`,
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  dayInner: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+  },
+  customActions: {
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'flex-end',
+  },
+  customBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    alignItems: 'center',
   },
 });
