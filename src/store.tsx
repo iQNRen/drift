@@ -21,7 +21,7 @@ import type { MigratePayload } from './lib/migrate';
 import type { BackupPayload } from './lib/webdav-core';
 import type { RemoteConfig } from './lib/remoteConfig';
 import { darkPalette, FEED_COLORS, lightPalette, type Palette, type ThemeMode } from './theme';
-import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont } from './types';
+import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem } from './types';
 
 const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
 
@@ -63,6 +63,12 @@ type StoreValue = {
   setFeedCategory: (feedId: string, categoryId: string | null) => void;
   addNote: (text: string, article: Article, feedTitle: string) => void;
   removeNote: (id: string) => void;
+  trash: TrashItem[];
+  moveArticleToTrash: (id: string) => void;
+  removeNoteToTrash: (id: string) => void;
+  restoreTrash: (id: string) => void;
+  purgeTrash: (id: string) => void;
+  clearTrash: () => void;
   setAutoHideTabBar: (value: boolean) => void;
   setAiSummary: (value: boolean) => void;
   setAiConfig: (config: AiConfig) => void;
@@ -116,6 +122,7 @@ function initialState(): AppState {
     agentSessions: [],
     activeAgentSessionId: null,
     notifyChannels: [],
+    trash: [],
   };
 }
 
@@ -168,6 +175,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           agentSessions: stored.agentSessions ?? [],
           activeAgentSessionId: stored.activeAgentSessionId ?? null,
           notifyChannels: stored.notifyChannels ?? [],
+          trash: stored.trash ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
           aiConfig: stored.aiConfig ?? EMPTY_AI,
@@ -841,6 +849,83 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  // 收藏页「删除」：取消星标 + 文章快照进回收站（可恢复）
+  const moveArticleToTrash = useCallback((id: string) => {
+    setState((prev) => {
+      const article = prev.articles.find((a) => a.id === id);
+      if (!article) return prev;
+      const trashItem: TrashItem = {
+        id: `trash-${article.id}`,
+        kind: 'article',
+        article,
+        deletedAt: Date.now(),
+      };
+      return {
+        ...prev,
+        articles: prev.articles.map((a) => (a.id === id ? { ...a, starred: false } : a)),
+        trash: [trashItem, ...(prev.trash ?? [])].slice(0, 200),
+      };
+    });
+  }, []);
+
+  // 笔记「删除」：移除 + 快照进回收站
+  const removeNoteToTrash = useCallback((id: string) => {
+    setState((prev) => {
+      const note = (prev.notes ?? []).find((n) => n.id === id);
+      if (!note) return prev;
+      const trashItem: TrashItem = {
+        id: `trash-${note.id}`,
+        kind: 'note',
+        note,
+        deletedAt: Date.now(),
+      };
+      return {
+        ...prev,
+        notes: (prev.notes ?? []).filter((n) => n.id !== id),
+        trash: [trashItem, ...(prev.trash ?? [])].slice(0, 200),
+      };
+    });
+  }, []);
+
+  // 从回收站恢复：收藏重新星标，笔记重新插入
+  const restoreTrash = useCallback((id: string) => {
+    setState((prev) => {
+      const item = (prev.trash ?? []).find((t) => t.id === id);
+      if (!item) return prev;
+      if (item.kind === 'article' && item.article) {
+        const stillThere = prev.articles.some((a) => a.id === item.article!.id);
+        return {
+          ...prev,
+          articles: stillThere
+            ? prev.articles.map((a) => (a.id === item.article!.id ? { ...a, starred: true } : a))
+            : prev.articles,
+          trash: (prev.trash ?? []).filter((t) => t.id !== id),
+        };
+      }
+      if (item.kind === 'note' && item.note) {
+        const exists = (prev.notes ?? []).some((n) => n.id === item.note!.id);
+        return {
+          ...prev,
+          notes: exists ? prev.notes : [item.note, ...(prev.notes ?? [])],
+          trash: (prev.trash ?? []).filter((t) => t.id !== id),
+        };
+      }
+      return prev;
+    });
+  }, []);
+
+  // 彻底删除（不可恢复）
+  const purgeTrash = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      trash: (prev.trash ?? []).filter((t) => t.id !== id),
+    }));
+  }, []);
+
+  const clearTrash = useCallback(() => {
+    setState((prev) => ({ ...prev, trash: [] }));
+  }, []);
+
   const setAutoHideTabBar = useCallback((value: boolean) => {
     setState((prev) => ({ ...prev, autoHideTabBar: value }));
   }, []);
@@ -894,6 +979,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setFeedCategory,
       addNote,
       removeNote,
+      trash: state.trash ?? [],
+      moveArticleToTrash,
+      removeNoteToTrash,
+      restoreTrash,
+      purgeTrash,
+      clearTrash,
       setAutoHideTabBar,
       setAiSummary,
       setAiConfig,
@@ -943,6 +1034,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.themeMode,
       addNote,
       removeNote,
+      state.trash,
+      moveArticleToTrash,
+      removeNoteToTrash,
+      restoreTrash,
+      purgeTrash,
+      clearTrash,
       setAutoHideTabBar,
       setAiSummary,
       setAiConfig,

@@ -43,6 +43,17 @@ export type Note = {
   createdAt: number;
 };
 
+/** 回收站条目：删除的收藏文章或笔记快照，可恢复或彻底删除 */
+export type TrashItem = {
+  id: string;
+  kind: 'article' | 'note';
+  /** kind=article 时的文章快照（恢复时重新星标） */
+  article?: Article;
+  /** kind=note 时的笔记快照（恢复时重新插入） */
+  note?: Note;
+  deletedAt: number;
+};
+
 /** AI 每日日报：按天聚合各订阅源当天更新的速览 */
 export type DailyReport = {
   id: string;
@@ -162,6 +173,8 @@ export type AppState = {
   activeAgentSessionId?: string | null;
   /** 第三方通知推送渠道配置（用户自配，纯本地发送） */
   notifyChannels?: NotifyChannelConfig[];
+  /** 回收站：删除的收藏文章/笔记，可恢复 */
+  trash?: TrashItem[];
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';
