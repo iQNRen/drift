@@ -31,7 +31,9 @@ const zh = {
   // 我的页
   'me.subtitle': '个人中心',
   'me.tagline': '你的私人阅读空间',
-  'me.readingSummary': '{feeds} 个订阅源 · 已读 {read} · 未读 {unread}',
+  'me.summary.feeds': '{n} 个订阅源',
+  'me.summary.read': '已读 {n}',
+  'me.summary.unread': '未读 {n}',
   'me.settingsDetail': '外观、数据、通知与更多偏好',
   'me.migrateDetail': '扫码或生成二维码，换设备迁移订阅',
 
@@ -453,7 +455,7 @@ const zh = {
   'stats.personaTime.evening': '晚间党',
   'stats.personaTime.night': '夜猫子',
   'stats.personaDepth.deep': '深度读者',
-  'stats.personaDepth.casual': '轻松浏览',
+  'stats.personaDepth.casual': '轻松派',
   'stats.personaBreadth.broad': '博览型',
   'stats.personaBreadth.focused': '专注型',
   'stats.personaTopicGeneral': '杂食',
@@ -678,7 +680,9 @@ const en: Record<I18nKey, string> = {
 
   'me.subtitle': 'Personal center',
   'me.tagline': 'Your private reading space',
-  'me.readingSummary': '{feeds} feeds · {read} read · {unread} unread',
+  'me.summary.feeds': '{n} feeds',
+  'me.summary.read': '{n} read',
+  'me.summary.unread': '{n} unread',
   'me.settingsDetail': 'Appearance, data, notifications & more',
   'me.migrateDetail': 'Scan or generate a QR to migrate subscriptions',
 
@@ -1098,7 +1102,7 @@ const en: Record<I18nKey, string> = {
   'stats.personaTime.evening': 'Evening reader',
   'stats.personaTime.night': 'Night owl',
   'stats.personaDepth.deep': 'Deep diver',
-  'stats.personaDepth.casual': 'Casual browser',
+  'stats.personaDepth.casual': 'Casual reader',
   'stats.personaBreadth.broad': 'Explorer',
   'stats.personaBreadth.focused': 'Focused',
   'stats.personaTopicGeneral': 'Omnivorous',

@@ -69,6 +69,28 @@ export function MeScreen({
         ? 'moon'
         : 'sunny';
 
+  // 摘要行：零值不显示（未读 0 就不提）
+  const summaryParts = useMemo(() => {
+    const parts = [t('me.summary.feeds', { n: feeds.length }), t('me.summary.read', { n: readTotal })];
+    if (unread > 0) parts.push(t('me.summary.unread', { n: unread }));
+    return parts;
+  }, [t, feeds.length, readTotal, unread]);
+
+  // 指标 chips：零值自动隐藏，避免「笔记 0 条」这种噪音
+  const chips = useMemo(() => {
+    const list: { key: string; icon: keyof typeof Ionicons.glyphMap; label: string; accent?: boolean }[] = [];
+    if (streak > 0) {
+      list.push({ key: 'streak', icon: 'flame', label: t('stats.habitStreak', { n: streak }), accent: true });
+    }
+    if (starred > 0) {
+      list.push({ key: 'starred', icon: 'star', label: t('stats.starredCount', { n: starred }) });
+    }
+    if (notes.length > 0) {
+      list.push({ key: 'notes', icon: 'create-outline', label: t('stats.noteCount', { n: notes.length }) });
+    }
+    return list;
+  }, [t, streak, starred, notes.length]);
+
   return (
     <>
       <ScrollView
@@ -107,53 +129,46 @@ export function MeScreen({
             />
           </View>
           <View style={{ flex: 1, gap: 5 }}>
-            <View style={styles.nameRow}>
-              <Text
-                numberOfLines={1}
-                style={[styles.personaTitle, { color: palette.text }]}
-              >
-                {persona.enough
-                  ? [
-                      t(`stats.personaTime.${persona.timeKey}`),
-                      persona.topic ?? t('stats.personaTopicGeneral'),
-                      t(`stats.personaDepth.${persona.depthKey}`),
-                    ].join(' · ')
-                  : appName}
-              </Text>
-              <Text
-                style={[
-                  styles.versionChip,
-                  { color: palette.textFaint, backgroundColor: palette.surfaceAlt },
-                ]}
-              >
-                v{version}
-              </Text>
-            </View>
-            <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 12 }}>
+            <Text numberOfLines={1} style={[styles.personaTitle, { color: palette.text }]}>
               {persona.enough
-                ? t('me.readingSummary', { feeds: feeds.length, read: readTotal, unread })
-                : t('me.tagline')}
+                ? [
+                    t(`stats.personaTime.${persona.timeKey}`),
+                    persona.topic ?? t('stats.personaTopicGeneral'),
+                    t(`stats.personaDepth.${persona.depthKey}`),
+                  ].join(' · ')
+                : appName}
             </Text>
-            <View style={styles.chipRow}>
-              <View style={[styles.miniChip, { backgroundColor: palette.accentSoft }]}>
-                <Ionicons name="flame" size={11} color={palette.accent} />
-                <Text style={{ color: palette.accent, fontSize: 10.5, fontWeight: '700' }}>
-                  {t('stats.habitStreak', { n: streak })}
-                </Text>
+            <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 12 }}>
+              {persona.enough ? summaryParts.join(' · ') : t('me.tagline')}
+            </Text>
+            {chips.length > 0 ? (
+              <View style={styles.chipRow}>
+                {chips.map((chip) => (
+                  <View
+                    key={chip.key}
+                    style={[
+                      styles.miniChip,
+                      { backgroundColor: chip.accent ? palette.accentSoft : palette.surfaceAlt },
+                    ]}
+                  >
+                    <Ionicons
+                      name={chip.icon}
+                      size={11}
+                      color={chip.accent ? palette.accent : palette.textMuted}
+                    />
+                    <Text
+                      style={{
+                        color: chip.accent ? palette.accent : palette.textMuted,
+                        fontSize: 10.5,
+                        fontWeight: chip.accent ? '700' : '500',
+                      }}
+                    >
+                      {chip.label}
+                    </Text>
+                  </View>
+                ))}
               </View>
-              <View style={[styles.miniChip, { backgroundColor: palette.surfaceAlt }]}>
-                <Ionicons name="star" size={11} color={palette.textMuted} />
-                <Text style={{ color: palette.textMuted, fontSize: 10.5 }}>
-                  {t('stats.starredCount', { n: starred })}
-                </Text>
-              </View>
-              <View style={[styles.miniChip, { backgroundColor: palette.surfaceAlt }]}>
-                <Ionicons name="create-outline" size={11} color={palette.textMuted} />
-                <Text style={{ color: palette.textMuted, fontSize: 10.5 }}>
-                  {t('stats.noteCount', { n: notes.length })}
-                </Text>
-              </View>
-            </View>
+            ) : null}
           </View>
           <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
         </Pressable>
