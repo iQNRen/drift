@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MigrateScreen } from './MigrateScreen';
 import { OpmlModal } from '../components/OpmlModal';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Switch } from '../components/Switch';
@@ -78,6 +79,7 @@ export function SettingsScreen({
   const { locale, setLocale, t } = useI18n();
   const insets = useSafeAreaInsets();
   const [opmlVisible, setOpmlVisible] = useState(false);
+  const [migrateVisible, setMigrateVisible] = useState(false);
   const [webdavVisible, setWebdavVisible] = useState(false);
   const [feedbackVisible, setFeedbackVisible] = useState(false);
   const [notifyVisible, setNotifyVisible] = useState(false);
@@ -363,6 +365,13 @@ export function SettingsScreen({
         <Divider palette={palette} />
         <Row
           palette={palette}
+          title={t('settings.migrateScan')}
+          detail={t('me.migrateDetail')}
+          onPress={() => setMigrateVisible(true)}
+        />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
           title={t('settings.webdavBackup')}
           detail={t('settings.webdavBackupDetail')}
           onPress={() => setWebdavVisible(true)}
@@ -393,6 +402,9 @@ export function SettingsScreen({
     </ScrollView>
 
       <OpmlModal visible={opmlVisible} onClose={() => setOpmlVisible(false)} />
+      {migrateVisible ? (
+        <MigrateScreen visible onClose={() => setMigrateVisible(false)} />
+      ) : null}
       <WebDavModal visible={webdavVisible} onClose={() => setWebdavVisible(false)} />
       {feedbackVisible ? <FeedbackScreen visible onClose={() => setFeedbackVisible(false)} /> : null}
       {notifyVisible ? (

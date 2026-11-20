@@ -1,9 +1,11 @@
 /**
- * AI 每日日报：聚合各订阅源当天更新的文章，调用 AI 生成今日速览，
- * 失败时回退为本地标题列表。纯本地生成，无后台定时任务（app 打开时补生成）。
+ * 每日日报：聚合当天入库的文章（按 arrivedAt，与 RSS 原始发布日期无关），
+ * 把每篇的核心知识点提取出来，按订阅源分组总结。
+ * AI（用户配置了端点）优先生成整篇速览，失败回退本地知识点列表。
  */
 
 import { aiDailyReport } from './ai';
+import { extractKeyPoints } from './summarize';
 import type { Article, DailyReport, Feed } from '../types';
 
 function pad(n: number): string {
@@ -27,13 +29,15 @@ export type DailyGroup = {
   items: Article[];
 };
 
-/** 收集今天（本地时区）新增的文章，按订阅源分组（只含有文章的源，按更新时间倒序） */
+/** 收集今天入库的文章，按订阅源分组（只含有文章的源，按入库时间倒序） */
 export function collectTodayGroups(articles: Article[], feeds: Feed[]): DailyGroup[] {
   const start = startOfToday();
   const feedById = new Map(feeds.map((f) => [f.id, f]));
   const byFeed = new Map<string, Article[]>();
   articles.forEach((a) => {
-    if (a.publishedAt < start) return;
+    // “当日更新”看入库时间；旧数据没有 arrivedAt 时退回发布日期
+    const arrived = a.arrivedAt ?? a.publishedAt;
+    if (arrived < start) return;
     const list = byFeed.get(a.feedId) ?? [];
     list.push(a);
     byFeed.set(a.feedId, list);
@@ -42,31 +46,64 @@ export function collectTodayGroups(articles: Article[], feeds: Feed[]): DailyGro
     .filter(([, items]) => items.length > 0)
     .map(([feedId, items]) => ({
       feed: feedById.get(feedId)!,
-      items: items.sort((a, b) => b.publishedAt - a.publishedAt),
+      items: items.sort((a, b) => (b.arrivedAt ?? b.publishedAt) - (a.arrivedAt ?? a.publishedAt)),
     }))
     .filter((g) => Boolean(g.feed))
     .sort((a, b) => b.items[0].publishedAt - a.items[0].publishedAt);
 }
 
-function buildContext(groups: DailyGroup[]): string {
-  const lines = groups.map((g) => {
-    const titles = g.items.slice(0, 8).map((a) => a.title).join('\n');
-    return `【${g.feed.title}】\n${titles}`;
-  });
-  const total = groups.reduce((sum, g) => sum + g.items.length, 0);
-  return `今日新增 ${total} 篇文章，来自 ${groups.length} 个订阅源：\n\n${lines.join('\n\n')}\n\n请生成今日速览。`;
+/** 单篇知识点：正文抽 1-2 句，太短退回摘要 */
+function knowledgeOf(article: Article): string {
+  const body = article.content || article.summary;
+  const points = extractKeyPoints(body, 2);
+  if (points.length > 0) return points.join(' ');
+  return (article.summary || '').trim();
 }
 
+/** 每篇文章一行“标题 — 知识点” */
+export function articleLine(article: Article): string {
+  const knowledge = knowledgeOf(article);
+  const knowledgeShort = knowledge.length > 90 ? `${knowledge.slice(0, 90)}…` : knowledge;
+  return knowledgeShort
+    ? `- ${article.title}：${knowledgeShort}`
+    : `- ${article.title}`;
+}
+
+function buildContext(groups: DailyGroup[]): string {
+  const total = groups.reduce((sum, g) => sum + g.items.length, 0);
+  const lines = groups.map((g) => {
+    const items = g.items.slice(0, 8).map((a) => articleLine(a)).join('\n');
+    return `【${g.feed.title}】\n${items}`;
+  });
+  return `今日新增 ${total} 篇文章，来自 ${groups.length} 个订阅源（已附每篇的核心知识点）：\n\n${lines.join(
+    '\n\n'
+  )}\n\n请基于这些知识点生成今日速览，突出真正有用的知识与结论。`;
+}
+
+/** 本地兜底：聚合知识点 + 按源分组的结构化文本（DailyScreen 会按行渲染） */
 function fallbackContent(groups: DailyGroup[]): string {
-  return groups
+  const allPoints: string[] = [];
+  groups.forEach((g) => {
+    g.items.forEach((a) => {
+      extractKeyPoints(a.content || a.summary, 1).forEach((p) => {
+        if (allPoints.length < 3) allPoints.push(p);
+      });
+    });
+  });
+  const head =
+    allPoints.length > 0
+      ? `今日知识速览：\n${allPoints.map((p, i) => `${i + 1}) ${p}`).join('\n')}\n\n`
+      : '';
+  const sections = groups
     .map((g) => {
-      const titles = g.items.slice(0, 3).map((a) => `- ${a.title}`).join('\n');
-      return `【${g.feed.title}】\n${titles}`;
+      const items = g.items.map((a) => articleLine(a)).join('\n');
+      return `【${g.feed.title}】\n${items}`;
     })
     .join('\n\n');
+  return `${head}${sections}`;
 }
 
-/** 生成今日日报（AI 优先，失败回退本地列表） */
+/** 生成今日日报（AI 优先，失败回退本地知识点列表） */
 export async function generateDaily(articles: Article[], feeds: Feed[]): Promise<DailyReport> {
   const groups = collectTodayGroups(articles, feeds);
   const articleCount = groups.reduce((sum, g) => sum + g.items.length, 0);
@@ -91,5 +128,5 @@ export async function generateDaily(articles: Article[], feeds: Feed[]): Promise
     feedCount: groups.length,
     articleCount,
   };
-  return aiUsed ? base : { ...base, note: 'AI 生成失败，已回退为标题列表' };
+  return aiUsed ? base : { ...base, note: 'AI 生成失败，已回退为知识点列表' };
 }

@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { Tip } from '../components/Tip';
 import { useI18n } from '../lib/i18n';
 import { computePersona, computeStreak } from '../lib/persona';
 import { useTabBarHide } from '../lib/useTabBarHide';
@@ -12,7 +11,6 @@ import { useStore } from '../store';
 import { radius, space } from '../theme';
 import { AboutScreen } from './AboutScreen';
 import { FeedbackScreen } from './FeedbackScreen';
-import { MigrateScreen } from './MigrateScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
 
@@ -28,7 +26,6 @@ export function MeScreen({
   const insets = useSafeAreaInsets();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [migrateOpen, setMigrateOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
@@ -86,21 +83,6 @@ export function MeScreen({
           eyebrow="ME"
           title={t('tab.me')}
           subtitle={t('me.subtitle')}
-          right={
-            <Tip label={t('settings.migrateScan')}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('settings.migrateScan')}
-                onPress={() => setMigrateOpen(true)}
-                style={({ pressed }) => [
-                  styles.headerIcon,
-                  { backgroundColor: palette.surface, borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
-                ]}
-              >
-                <Ionicons name="qr-code-outline" size={17} color={palette.text} />
-              </Pressable>
-            </Tip>
-          }
         />
 
         {/* 阅读身份卡：画像即身份；点按看完整统计 */}
@@ -242,11 +224,6 @@ export function MeScreen({
       {statsOpen ? (
         <FullScreenModal visible onClose={() => setStatsOpen(false)}>
           <StatsScreen visible onClose={() => setStatsOpen(false)} />
-        </FullScreenModal>
-      ) : null}
-      {migrateOpen ? (
-        <FullScreenModal visible onClose={() => setMigrateOpen(false)}>
-          <MigrateScreen visible onClose={() => setMigrateOpen(false)} />
         </FullScreenModal>
       ) : null}
       {aboutOpen ? (

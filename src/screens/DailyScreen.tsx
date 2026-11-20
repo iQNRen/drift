@@ -1,12 +1,42 @@
-import React, { useMemo } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
 import { relativeTime } from '../lib/format';
-import { collectTodayGroups, todayKey } from '../lib/daily';
+import { articleLine, collectTodayGroups, todayKey } from '../lib/daily';
 import { useStore } from '../store';
 import { radius, space, typeScale } from '../theme';
+
+type ContentLine =
+  | { kind: 'feedHead'; text: string }
+  | { kind: 'bullet'; text: string }
+  | { kind: 'body'; text: string };
+
+/** 把日报文本解析成可渲染的行：【源】= 分组标题、- = 知识点、其余为普通文本 */
+function parseContent(content: string): ContentLine[] {
+  return content
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      if (line.startsWith('【') && line.endsWith('】')) {
+        return { kind: 'feedHead' as const, text: line.slice(1, -1) };
+      }
+      if (line.startsWith('- ') || /^\d+[)）.、]\s*/.test(line)) {
+        return { kind: 'bullet' as const, text: line.replace(/^-\s*/, '').replace(/^\d+[)）.、]\s*/, '') };
+      }
+      return { kind: 'body' as const, text: line };
+    });
+}
 
 export function DailyScreen({
   visible,
@@ -15,23 +45,61 @@ export function DailyScreen({
   visible: boolean;
   onClose: () => void;
 }) {
-  const { palette, articles, feeds } = useStore();
+  const {
+    palette,
+    articles,
+    feeds,
+    dailyReports,
+    generateDailyNow,
+    maybeGenerateDaily,
+    refreshAll,
+    showToast,
+  } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const [regenerating, setRegenerating] = useState(false);
 
-  // 今日更新的源（按最后更新时间倒序）+ 今日无更新的源（所有源总览，一眼看全）
-  const activeGroups = collectTodayGroups(articles, feeds);
-  const activeIds = useMemo(() => new Set(activeGroups.map((g) => g.feed.id)), [activeGroups]);
-  const idleFeeds = useMemo(
-    () => feeds.filter((f) => !activeIds.has(f.id)),
-    [feeds, activeIds]
+  const today = todayKey();
+  const groups = useMemo(() => collectTodayGroups(articles, feeds), [articles, feeds]);
+  const total = groups.reduce((sum, g) => sum + g.items.length, 0);
+  const report = useMemo(
+    () => (dailyReports ?? []).find((r) => r.date === today),
+    [dailyReports, today]
   );
-  const total = activeGroups.reduce((sum, g) => sum + g.items.length, 0);
-  const dateLabel = todayKey();
 
   const openArticle = (url: string) => {
     Linking.openURL(url).catch(() => undefined);
   };
+
+  const regenerate = useCallback(async () => {
+    setRegenerating(true);
+    try {
+      const result = await generateDailyNow();
+      showToast(result ? t('daily.generated') : t('daily.noArticles'));
+    } catch {
+      showToast(t('daily.generateFail'));
+    } finally {
+      setRegenerating(false);
+    }
+  }, [generateDailyNow, showToast, t]);
+
+  const refreshAndGenerate = useCallback(async () => {
+    setRegenerating(true);
+    try {
+      await refreshAll();
+      const result = await maybeGenerateDaily();
+      showToast(result ? t('daily.generated') : t('daily.noArticles'));
+    } catch {
+      showToast(t('daily.generateFail'));
+    } finally {
+      setRegenerating(false);
+    }
+  }, [refreshAll, maybeGenerateDaily, showToast, t]);
+
+  const contentLines = useMemo(
+    () => (report ? parseContent(report.content) : []),
+    [report]
+  );
 
   if (!visible) return null;
 
@@ -65,139 +133,203 @@ export function DailyScreen({
       </View>
 
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
-        {/* 概览：日期 + 更新的源/篇数 */}
+        {/* 概览：日期 + 今日更新 + 重新生成 */}
         <View
           style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
         >
           <View style={styles.overviewRow}>
-            <Text style={[styles.cardTitle, { color: palette.text }]}>{dateLabel}</Text>
-            <Text style={{ color: palette.textMuted, fontSize: 12 }}>
-              {t('daily.allSources', { n: feeds.length })} ·{' '}
-              {t('daily.todayUpdated', { n: total })}
-            </Text>
+            <View>
+              <Text style={[styles.cardTitle, { color: palette.text }]}>{today}</Text>
+              <Text style={{ color: palette.textMuted, fontSize: 11.5, marginTop: 3 }}>
+                {t('daily.allSources', { n: feeds.length })} ·{' '}
+                {t('daily.todayUpdated', { n: total })}
+              </Text>
+            </View>
+            <Pressable
+              onPress={regenerate}
+              disabled={regenerating}
+              accessibilityRole="button"
+              accessibilityLabel={t('daily.regenerate')}
+              style={({ pressed }) => [
+                styles.regenerateBtn,
+                {
+                  backgroundColor: palette.surfaceAlt,
+                  opacity: regenerating ? 0.6 : pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              {regenerating ? (
+                <ActivityIndicator size="small" color={palette.accent} />
+              ) : (
+                <>
+                  <Ionicons name="refresh" size={13} color={palette.accent} />
+                  <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+                    {t('daily.regenerate')}
+                  </Text>
+                </>
+              )}
+            </Pressable>
           </View>
         </View>
 
-        {feeds.length === 0 ? (
-          <View style={{ gap: space.lg }}>
-            <Text
-              style={{
-                color: palette.textMuted,
-                fontSize: 13.5,
-                lineHeight: 20,
-                textAlign: 'center',
-                marginTop: 40,
-              }}
-            >
-              {t('daily.empty')}
-            </Text>
-          </View>
-        ) : (
+        {/* 有今日内容：日报正文（结构化渲染） */}
+        {groups.length === 0 && !report ? (
           <View
             style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
           >
-            <Text style={[styles.sectionTitle, { color: palette.text }]}>
-              {activeGroups.length > 0 ? t('daily.articlesTitle') : t('daily.sourcesTitle')}
-            </Text>
-            {activeGroups.map((g, gi) => (
-              <View key={g.feed.id} style={{ gap: 2 }}>
-                {gi > 0 ? (
-                  <View
-                    style={{ height: StyleSheet.hairlineWidth, backgroundColor: palette.border }}
-                  />
-                ) : null}
-                <View style={styles.feedHead}>
-                  <View
-                    style={[styles.feedDot, { backgroundColor: palette.accent }]}
-                  />
-                  <Text
-                    style={{
-                      color: palette.text,
-                      fontSize: 12.5,
-                      fontWeight: '700' as const,
-                      marginTop: 6,
-                      marginBottom: 2,
-                      flex: 1,
-                    }}
-                  >
-                    {g.feed.title}
-                  </Text>
-                  <Text style={{ color: palette.textFaint, fontSize: 11 }}>
-                    {g.items.length}
-                  </Text>
-                </View>
-                {g.items.map((a) => (
-                  <Pressable
-                    key={a.id}
-                    onPress={() => openArticle(a.link)}
-                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-                  >
-                    <View style={styles.articleRow}>
-                      <Ionicons
-                        name="document-text-outline"
-                        size={14}
-                        color={palette.accent}
-                        style={{ marginTop: 2 }}
-                      />
-                      <View style={{ flex: 1, gap: 2 }}>
+            <View style={styles.emptyWrap}>
+              <Ionicons name="sunny-outline" size={26} color={palette.textFaint} />
+              <Text style={{ color: palette.textMuted, fontSize: 13, lineHeight: 20, textAlign: 'center' }}>
+                {t('daily.emptyToday')}
+              </Text>
+              <Pressable
+                onPress={refreshAndGenerate}
+                disabled={regenerating}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  { backgroundColor: palette.accent, opacity: regenerating ? 0.6 : pressed ? 0.8 : 1 },
+                ]}
+              >
+                <Text style={{ color: palette.accentText, fontSize: 12.5, fontWeight: '700' }}>
+                  {t('daily.generate')}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <>
+            {report ? (
+              <View
+                style={[
+                  styles.card,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                {contentLines.map((line, index) => {
+                  if (line.kind === 'feedHead') {
+                    return (
+                      <View
+                        key={index}
+                        style={[
+                          styles.feedHead,
+                          index > 0
+                            ? {
+                                borderTopWidth: StyleSheet.hairlineWidth,
+                                borderTopColor: palette.border,
+                                paddingTop: space.md,
+                              }
+                            : null,
+                        ]}
+                      >
+                        <View style={[styles.feedDot, { backgroundColor: palette.accent }]} />
                         <Text
-                          style={{
-                            color: palette.text,
-                            fontSize: 13,
-                            lineHeight: 19,
-                            fontWeight: '600' as const,
-                          }}
-                          numberOfLines={2}
+                          style={{ color: palette.text, fontSize: 13, fontWeight: '800', flex: 1 }}
                         >
-                          {a.title}
+                          {line.text}
                         </Text>
-                        {a.summary ? (
+                      </View>
+                    );
+                  }
+                  if (line.kind === 'bullet') {
+                    return (
+                      <View key={index} style={styles.bulletRow}>
+                        <View style={[styles.bulletDot, { backgroundColor: palette.accent }]} />
+                        <Text style={{ color: palette.text, fontSize: 12.5, lineHeight: 19, flex: 1 }}>
+                          {line.text}
+                        </Text>
+                      </View>
+                    );
+                  }
+                  const isDigestTitle = /速览|概览/.test(line.text);
+                  return (
+                    <Text
+                      key={index}
+                      style={{
+                        color: isDigestTitle ? palette.text : palette.textMuted,
+                        fontSize: isDigestTitle ? 13 : 12.5,
+                        fontWeight: isDigestTitle ? '800' : '400',
+                        lineHeight: 20,
+                      }}
+                    >
+                      {line.text}
+                    </Text>
+                  );
+                })}
+                {report.note ? (
+                  <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>{report.note}</Text>
+                ) : null}
+              </View>
+            ) : (
+              <View
+                style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+              >
+                <Text style={{ color: palette.textMuted, fontSize: 12.5, lineHeight: 20 }}>
+                  {t('daily.pending')}
+                </Text>
+              </View>
+            )}
+
+            {/* 今日文章清单：点按打开原文 */}
+            <View
+              style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+            >
+              <Text style={[styles.sectionTitle, { color: palette.text }]}>
+                {t('daily.articlesTitle')}
+              </Text>
+              {groups.map((g) => (
+                <View key={g.feed.id} style={{ gap: 2, marginTop: 6 }}>
+                  <View style={styles.feedHead}>
+                    <View style={[styles.feedDot, { backgroundColor: g.feed.color ?? palette.accent }]} />
+                    <Text
+                      style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '700', flex: 1 }}
+                      numberOfLines={1}
+                    >
+                      {g.feed.title}
+                    </Text>
+                    <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>{g.items.length}</Text>
+                  </View>
+                  {g.items.map((a) => (
+                    <Pressable
+                      key={a.id}
+                      onPress={() => openArticle(a.link)}
+                      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                    >
+                      <View style={styles.articleRow}>
+                        <View style={{ flex: 1, gap: 2 }}>
                           <Text
                             style={{
-                              color: palette.textMuted,
-                              fontSize: 11.5,
-                              lineHeight: 16,
+                              color: palette.text,
+                              fontSize: 13,
+                              lineHeight: 19,
+                              fontWeight: '600',
                             }}
                             numberOfLines={2}
                           >
-                            {a.summary}
+                            {a.title}
                           </Text>
-                        ) : null}
-                        <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>
-                          {relativeTime(a.publishedAt)}
-                        </Text>
+                          <Text
+                            style={{ color: palette.textMuted, fontSize: 11.5, lineHeight: 16 }}
+                            numberOfLines={2}
+                          >
+                            {articleLine(a).replace(/^- /, '')}
+                          </Text>
+                          <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>
+                            {relativeTime(a.arrivedAt ?? a.publishedAt)}
+                          </Text>
+                        </View>
+                        <Ionicons
+                          name="open-outline"
+                          size={14}
+                          color={palette.textFaint}
+                          style={{ marginTop: 4 }}
+                        />
                       </View>
-                    </View>
-                  </Pressable>
-                ))}
-              </View>
-            ))}
-            {idleFeeds.length > 0 ? (
-              <View style={{ gap: 2, marginTop: 6 }}>
-                <View
-                  style={{
-                    height: StyleSheet.hairlineWidth,
-                    backgroundColor: palette.border,
-                    marginBottom: 4,
-                  }}
-                />
-                {idleFeeds.map((f) => (
-                  <View key={f.id} style={styles.idleRow}>
-                    <View style={[styles.feedDot, { backgroundColor: palette.border }]} />
-                    <Text
-                      style={{ color: palette.textMuted, fontSize: 12.5, flex: 1 }}
-                      numberOfLines={1}
-                    >
-                      {f.title}
-                    </Text>
-                    <Text style={{ color: palette.textFaint, fontSize: 11 }}>
-                      {t('daily.noUpdate')}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
+                    </Pressable>
+                  ))}
+                </View>
+              ))}
+            </View>
+          </>
         )}
       </ScrollView>
     </View>
@@ -246,8 +378,17 @@ const styles = StyleSheet.create({
   },
   overviewRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    gap: space.md,
+  },
+  regenerateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
   },
   sectionTitle: {
     fontSize: 13,
@@ -264,7 +405,18 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    marginTop: 8,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+    paddingVertical: 3,
+  },
+  bulletDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    marginTop: 7,
   },
   articleRow: {
     flexDirection: 'row',
@@ -272,10 +424,14 @@ const styles = StyleSheet.create({
     gap: 7,
     paddingVertical: 5,
   },
-  idleRow: {
-    flexDirection: 'row',
+  emptyWrap: {
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 4,
+    gap: space.md,
+    paddingVertical: space.lg,
+  },
+  primaryBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
   },
 });

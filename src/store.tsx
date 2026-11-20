@@ -345,6 +345,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           cover: item.cover,
           read: false,
           starred: false,
+          arrivedAt: now,
         });
       });
     });
@@ -450,6 +451,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cover: item.cover,
       read: false,
       starred: false,
+      arrivedAt: Date.now(),
     }));
 
     setState((prev) => ({
