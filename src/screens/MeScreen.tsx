@@ -10,6 +10,7 @@ import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
 import { AboutScreen } from './AboutScreen';
+import { FeedbackScreen } from './FeedbackScreen';
 import { MigrateScreen } from './MigrateScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
@@ -28,6 +29,7 @@ export function MeScreen({
   const [statsOpen, setStatsOpen] = useState(false);
   const [migrateOpen, setMigrateOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
 
   const appName = Constants.expoConfig?.name ?? 'drift';
@@ -141,7 +143,18 @@ export function MeScreen({
       ) : null}
       {statsOpen ? <StatsScreen visible onClose={() => setStatsOpen(false)} /> : null}
       {migrateOpen ? <MigrateScreen visible onClose={() => setMigrateOpen(false)} /> : null}
-      {aboutOpen ? <AboutScreen visible onClose={() => setAboutOpen(false)} /> : null}
+      {aboutOpen ? (
+        <AboutScreen
+          visible
+          onClose={() => setAboutOpen(false)}
+          onOpenFeedback={() => {
+            setAboutOpen(false);
+            // 等 About 的 slide 关闭动画结束再打开反馈表单，避免两个 Modal 叠加
+            setTimeout(() => setFeedbackOpen(true), 300);
+          }}
+        />
+      ) : null}
+      {feedbackOpen ? <FeedbackScreen visible onClose={() => setFeedbackOpen(false)} /> : null}
     </>
   );
 }
