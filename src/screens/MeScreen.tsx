@@ -8,6 +8,7 @@ import { useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
+import { AboutScreen } from './AboutScreen';
 import { MigrateScreen } from './MigrateScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
@@ -25,6 +26,7 @@ export function MeScreen({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [migrateOpen, setMigrateOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
 
   const appName = Constants.expoConfig?.name ?? 'drift';
@@ -113,15 +115,33 @@ export function MeScreen({
             </View>
             <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
           </Pressable>
+          <View style={[styles.divider, { backgroundColor: palette.border }]} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAboutOpen(true)}
+            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <View style={[styles.rowIcon, { backgroundColor: palette.surfaceAlt }]}>
+              <Ionicons name="information-circle-outline" size={16} color={palette.accent} />
+            </View>
+            <View style={styles.rowMain}>
+              <Text style={[styles.rowTitle, { color: palette.text }]}>{t('about.title')}</Text>
+              <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
+                {t('about.version')} {version}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
+          </Pressable>
         </View>
       </ScrollView>
 
-      {/* 从「我的」进入的设置/统计：全屏覆盖 + 返回箭头 */}
+      {/* 从「我的」进入的设置/统计/扫码/关于：全屏覆盖 + 返回箭头 */}
       {settingsOpen ? (
         <SettingsScreen onAddFeed={onAddFeed} onClose={() => setSettingsOpen(false)} />
       ) : null}
       {statsOpen ? <StatsScreen visible onClose={() => setStatsOpen(false)} /> : null}
       {migrateOpen ? <MigrateScreen visible onClose={() => setMigrateOpen(false)} /> : null}
+      {aboutOpen ? <AboutScreen visible onClose={() => setAboutOpen(false)} /> : null}
     </>
   );
 }

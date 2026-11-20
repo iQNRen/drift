@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OpmlModal } from '../components/OpmlModal';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -17,12 +16,10 @@ import { Switch } from '../components/Switch';
 import { WebDavModal } from '../components/WebDavModal';
 import { MonitoringModal } from '../components/MonitoringModal';
 import { RemoteConfigModal } from '../components/RemoteConfigModal';
-import { AboutScreen } from './AboutScreen';
 import { AiSettingsScreen } from './AiSettingsScreen';
 import { FeedbackScreen } from './FeedbackScreen';
 import { NotificationsScreen } from './NotificationsScreen';
 import { PluginsScreen } from './PluginsScreen';
-import { StatsScreen } from './StatsScreen';
 import { AgentBridgeScreen } from './AgentBridgeScreen';
 import { useI18n, type I18nKey, type Locale } from '../lib/i18n';
 import { buildOpml } from '../lib/opml';
@@ -85,13 +82,10 @@ export function SettingsScreen({
   const [feedbackVisible, setFeedbackVisible] = useState(false);
   const [notifyVisible, setNotifyVisible] = useState(false);
   const [pluginsVisible, setPluginsVisible] = useState(false);
-  const [statsVisible, setStatsVisible] = useState(false);
   const [agentBridgeVisible, setAgentBridgeVisible] = useState(false);
   const [aiVisible, setAiVisible] = useState(false);
   const [monitoringVisible, setMonitoringVisible] = useState(false);
   const [remoteVisible, setRemoteVisible] = useState(false);
-  const [aboutVisible, setAboutVisible] = useState(false);
-  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
   const exportOpml = async () => {
     if (feeds.length === 0) return;
@@ -322,13 +316,6 @@ export function SettingsScreen({
           detail={t('settings.agentBridgeDetail')}
           onPress={() => setAgentBridgeVisible(true)}
         />
-        <Divider palette={palette} />
-        <Row
-          palette={palette}
-          title={t('stats.title')}
-          detail={t('settings.statsDetail')}
-          onPress={() => setStatsVisible(true)}
-        />
       </View>
 
       <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
@@ -403,17 +390,6 @@ export function SettingsScreen({
           danger
         />
       </View>
-
-      <View
-        style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}
-      >
-        <Row
-          palette={palette}
-          title={t('about.title')}
-          detail={`${t('about.version')} ${appVersion}`}
-          onPress={() => setAboutVisible(true)}
-        />
-      </View>
     </ScrollView>
 
       <OpmlModal visible={opmlVisible} onClose={() => setOpmlVisible(false)} />
@@ -425,17 +401,11 @@ export function SettingsScreen({
       {pluginsVisible ? (
         <PluginsScreen visible onClose={() => setPluginsVisible(false)} />
       ) : null}
-      {statsVisible ? <StatsScreen visible onClose={() => setStatsVisible(false)} /> : null}
       {agentBridgeVisible ? (
         <AgentBridgeScreen visible onClose={() => setAgentBridgeVisible(false)} />
       ) : null}
       <MonitoringModal visible={monitoringVisible} onClose={() => setMonitoringVisible(false)} />
       <RemoteConfigModal visible={remoteVisible} onClose={() => setRemoteVisible(false)} />
-      <AboutScreen
-        visible={aboutVisible}
-        onClose={() => setAboutVisible(false)}
-        onOpenFeedback={() => setFeedbackVisible(true)}
-      />
       <AiSettingsScreen visible={aiVisible} onClose={() => setAiVisible(false)} />
     </>
   );
