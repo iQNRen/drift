@@ -31,7 +31,6 @@ import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 import { noFocusRing, radius, space } from '../theme';
 import type { Article, TimelineFilter } from '../types';
-import { DailyScreen } from './DailyScreen';
 
 const UNCATEGORIZED = '__uncategorized__';
 
@@ -42,11 +41,13 @@ export function TimelineScreen({
   onOpenArticle,
   onAddFeed,
   onOpenAgent,
+  onOpenDaily,
   onTabBarVisibility,
 }: {
   onOpenArticle: (id: string) => void;
   onAddFeed: () => void;
   onOpenAgent: () => void;
+  onOpenDaily?: () => void;
   onTabBarVisibility?: (hidden: boolean) => void;
 }) {
   const {
@@ -69,7 +70,6 @@ export function TimelineScreen({
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [brokenModalOpen, setBrokenModalOpen] = useState(false);
-  const [dailyVisible, setDailyVisible] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   // 响应式：窄屏只显示核心图标，其余收进「更多」
   const { width: winWidth } = useWindowDimensions();
@@ -294,7 +294,7 @@ export function TimelineScreen({
                   <IconButton
                     icon="newspaper-outline"
                     label={t('settings.daily')}
-                    onPress={() => setDailyVisible(true)}
+                    onPress={() => onOpenDaily?.()}
                   />
                   <IconButton
                     icon="mail-unread-outline"
@@ -684,8 +684,6 @@ export function TimelineScreen({
         </Pressable>
       </Modal>
 
-      {/* AI 每日日报：顶部图标触发，查看当日更新汇总（可手动生成） */}
-      {dailyVisible ? <DailyScreen visible onClose={() => setDailyVisible(false)} /> : null}
     </View>
   );
 }

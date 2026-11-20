@@ -18,6 +18,7 @@ import {
 import { fetchRemoteConfig, loadRemoteCfg } from './src/lib/remoteConfig';
 import { ArticleScreen } from './src/screens/ArticleScreen';
 import { AgentScreen } from './src/screens/AgentScreen';
+import { DailyScreen } from './src/screens/DailyScreen';
 import { FeedsScreen } from './src/screens/FeedsScreen';
 import { MeScreen } from './src/screens/MeScreen';
 import { SavedScreen } from './src/screens/SavedScreen';
@@ -56,6 +57,7 @@ function Root() {
   const [articleId, setArticleId] = useState<string | null>(null);
   const [addVisible, setAddVisible] = useState(false);
   const [agentVisible, setAgentVisible] = useState(false);
+  const [dailyVisible, setDailyVisible] = useState(false);
   const [tabBarHidden, setTabBarHidden] = useState(false);
   const [fade] = useState(() => new Animated.Value(0));
   const autoSyncRunning = useRef(false);
@@ -230,6 +232,7 @@ function Root() {
           onOpenArticle={openArticle}
           onAddFeed={() => setAddVisible(true)}
           onOpenAgent={() => setAgentVisible(true)}
+          onOpenDaily={() => setDailyVisible(true)}
           onTabBarVisibility={handleTabBarVisibility}
         />
       ) : null}
@@ -259,6 +262,9 @@ function Root() {
         badges={{ timeline: unread }}
         hidden={autoHideTabBar && tabBarHidden}
       />
+
+      {/* AI 每日日报：全屏覆盖（TabBar 之上），展示当日按源更新汇总 */}
+      {dailyVisible ? <DailyScreen visible onClose={() => setDailyVisible(false)} /> : null}
 
       {articleId ? (
         <Animated.View
