@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArticleCard } from '../components/ArticleCard';
@@ -35,6 +35,7 @@ export function SavedScreen({
     trash,
     moveArticleToTrash,
     removeNoteToTrash,
+    clearTrash,
     showToast,
     refreshing,
     refreshAll,
@@ -61,6 +62,24 @@ export function SavedScreen({
           : t('saved.subtitleEmpty');
 
   const data = tab === 'notes' ? notes : tab === 'trash' ? trash : saved;
+
+  const confirmClearTrash = () => {
+    Alert.alert(
+      t('saved.clearTrashConfirmTitle'),
+      t('saved.clearTrashConfirm', { n: trash.length }),
+      [
+        { text: t('saved.clearTrashCancel'), style: 'cancel' },
+        {
+          text: t('saved.clearTrash'),
+          style: 'destructive',
+          onPress: () => {
+            clearTrash();
+            showToast(t('saved.clearTrashOk'));
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <FlatList<Article | Note | TrashItem>
@@ -119,6 +138,18 @@ export function SavedScreen({
               );
             })}
           </View>
+          {tab === 'trash' && trash.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={confirmClearTrash}
+              style={({ pressed }) => [styles.clearTrashBtn, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Ionicons name="trash-bin-outline" size={14} color={palette.danger} />
+              <Text style={[styles.clearTrashText, { color: palette.danger }]}>
+                {t('saved.clearTrash')}
+              </Text>
+            </Pressable>
+          ) : null}
           <View style={{ height: space.md }} />
         </View>
       }
@@ -353,5 +384,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  clearTrashBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+    marginHorizontal: space.xl,
+    marginTop: space.md,
+  },
+  clearTrashText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
 });
