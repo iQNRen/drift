@@ -113,6 +113,26 @@ export type AgentChatSession = {
   messages: AgentChatMsg[];
 };
 
+/** 第三方通知推送渠道 */
+export type NotifyChannel = 'telegram' | 'feishu' | 'wechat';
+/** 微信渠道实现：个人微信无公开 API，用 Server酱 / PushPlus 服务号中转 */
+export type NotifyWechatProvider = 'serverchan' | 'pushplus';
+
+export type NotifyChannelConfig = {
+  channel: NotifyChannel;
+  enabled: boolean;
+  /** Telegram：bot token（机器人 @xxx 提供的 token） */
+  botToken?: string;
+  /** Telegram：接收 chat_id（可手动获取，或用 getUpdates 拿到） */
+  chatId?: string;
+  /** 飞书：自定义机器人 Webhook 地址 */
+  webhook?: string;
+  /** 微信：Server酱 SendKey 或 PushPlus token */
+  sendKey?: string;
+  /** 微信：使用哪种服务 */
+  provider?: NotifyWechatProvider;
+};
+
 export type AppState = {
   feeds: Feed[];
   articles: Article[];
@@ -140,6 +160,8 @@ export type AppState = {
   agentSessions?: AgentChatSession[];
   /** 当前激活的聊天会话 id */
   activeAgentSessionId?: string | null;
+  /** 第三方通知推送渠道配置（用户自配，纯本地发送） */
+  notifyChannels?: NotifyChannelConfig[];
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';

@@ -10,6 +10,7 @@ import React, {
 import { useColorScheme } from 'react-native';
 import { DEFAULT_CATEGORIES } from './data/seed';
 import { configureAI } from './lib/ai';
+import { sendToAll, testChannel } from './lib/channels';
 import { collectTodayGroups, generateDaily, todayKey } from './lib/daily';
 import { makeNotification } from './lib/notify';
 import { t } from './lib/i18n';
@@ -20,7 +21,7 @@ import type { MigratePayload } from './lib/migrate';
 import type { BackupPayload } from './lib/webdav-core';
 import type { RemoteConfig } from './lib/remoteConfig';
 import { darkPalette, FEED_COLORS, lightPalette, type Palette, type ThemeMode } from './theme';
-import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, Plugin, ReaderFont } from './types';
+import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont } from './types';
 
 const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
 
@@ -85,6 +86,11 @@ type StoreValue = {
   appendAgentMessage: (sessionId: string, msg: AgentChatMsg) => void;
   setActiveAgentSession: (id: string) => void;
   deleteAgentSession: (id: string) => void;
+  notifyChannels: NotifyChannelConfig[];
+  setNotifyChannel: (cfg: NotifyChannelConfig) => void;
+  removeNotifyChannel: (channel: NotifyChannel) => void;
+  sendChannelTest: (channel: NotifyChannel) => Promise<boolean>;
+  pushToChannels: (title: string, body: string) => Promise<number>;
   showToast: (message: string) => void;
   resetLocal: () => Promise<void>;
 };
@@ -109,6 +115,7 @@ function initialState(): AppState {
     categoriesSeeded: true,
     agentSessions: [],
     activeAgentSessionId: null,
+    notifyChannels: [],
   };
 }
 
@@ -160,6 +167,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           plugins: stored.plugins ?? [],
           agentSessions: stored.agentSessions ?? [],
           activeAgentSessionId: stored.activeAgentSessionId ?? null,
+          notifyChannels: stored.notifyChannels ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
           aiConfig: stored.aiConfig ?? EMPTY_AI,
@@ -309,6 +317,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             : prev.notifications,
       };
     });
+
+    // 新文章推送到用户配置的第三方渠道（纯本地，fire-and-forget）
+    if (incoming.length > 0) {
+      sendToAll(
+        stateRef.current.notifyChannels ?? [],
+        `${incoming.length} 篇新文章`,
+        incoming.slice(0, 3).map((a) => `· ${a.title}`).join('\n')
+      ).catch(() => undefined);
+    }
 
     const failed = results.filter((r) => !r.parsed).length;
     if (failed > 0) {
@@ -610,6 +627,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ].slice(0, 100),
       };
     });
+    // 日报生成后推送到用户配置的第三方渠道（纯本地，fire-and-forget）
+    sendToAll(
+      stateRef.current.notifyChannels ?? [],
+      report.title,
+      report.content.slice(0, 160)
+    ).catch(() => undefined);
     return report;
   }, []);
 
@@ -711,6 +734,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           : prev.activeAgentSessionId ?? null;
       return { ...prev, agentSessions: sessions, activeAgentSessionId: active };
     });
+  }, []);
+
+  // ---- 第三方通知推送渠道（用户自配，纯本地发送） ----
+  const setNotifyChannel = useCallback((cfg: NotifyChannelConfig) => {
+    setState((prev) => {
+      const others = (prev.notifyChannels ?? []).filter((c) => c.channel !== cfg.channel);
+      return { ...prev, notifyChannels: [...others, cfg] };
+    });
+  }, []);
+
+  const removeNotifyChannel = useCallback((channel: NotifyChannel) => {
+    setState((prev) => ({
+      ...prev,
+      notifyChannels: (prev.notifyChannels ?? []).filter((c) => c.channel !== channel),
+    }));
+  }, []);
+
+  const pushToChannels = useCallback(async (title: string, body: string): Promise<number> => {
+    const channels = stateRef.current.notifyChannels ?? [];
+    return sendToAll(channels, title, body);
+  }, []);
+
+  const sendChannelTest = useCallback(async (channel: NotifyChannel): Promise<boolean> => {
+    const cfg = (stateRef.current.notifyChannels ?? []).find((c) => c.channel === channel);
+    if (!cfg) return false;
+    try {
+      await testChannel(cfg);
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   const getSnapshot = useCallback((): BackupPayload => {    const current = stateRef.current;
@@ -863,6 +917,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       appendAgentMessage,
       setActiveAgentSession,
       deleteAgentSession,
+      notifyChannels: state.notifyChannels ?? [],
+      setNotifyChannel,
+      removeNotifyChannel,
+      sendChannelTest,
+      pushToChannels,
       showToast,
       resetLocal,
     }),
@@ -877,6 +936,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.plugins,
       state.agentSessions,
       state.activeAgentSessionId,
+      state.notifyChannels,
       state.autoHideTabBar,
       state.aiSummary,
       state.aiConfig,
@@ -923,6 +983,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       appendAgentMessage,
       setActiveAgentSession,
       deleteAgentSession,
+      setNotifyChannel,
+      removeNotifyChannel,
+      sendChannelTest,
+      pushToChannels,
       showToast,
       resetLocal,
     ]
