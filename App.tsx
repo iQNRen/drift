@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { emitShortcut } from './src/lib/shortcuts';
 import { AddFeedModal } from './src/components/AddFeedModal';
 import { TabBar, type TabKey } from './src/components/TabBar';
 import { Toast } from './src/components/Toast';
@@ -47,6 +48,7 @@ function Root() {
     getSnapshot,
     applyBackup,
     autoHideTabBar,
+    refreshAll,
     showToast,
     applyRemoteConfig,
     maybeGenerateDaily,
@@ -97,6 +99,43 @@ function Root() {
   const handleTabBarVisibility = useCallback((hidden: boolean) => {
     setTabBarHidden((prev) => (prev === hidden ? prev : hidden));
   }, []);
+
+  // web 端快捷键：1-4 切换标签，R 刷新，/ 打开搜索，J/K 滚动时间线，A 全部标为已读（时间线里再确认）
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key >= '1' && e.key <= '4') {
+        const tabs: TabKey[] = ['timeline', 'feeds', 'saved', 'me'];
+        setTab(tabs[Number(e.key) - 1]);
+        return;
+      }
+      switch (e.key.toLowerCase()) {
+        case 'r':
+          refreshAll();
+          break;
+        case '/':
+          e.preventDefault();
+          emitShortcut('search');
+          break;
+        case 'j':
+          emitShortcut('timeline:next');
+          break;
+        case 'k':
+          emitShortcut('timeline:prev');
+          break;
+        case 'a':
+          emitShortcut('markAllRead');
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [refreshAll]);
 
   const openArticle = useCallback(
     (id: string) => {

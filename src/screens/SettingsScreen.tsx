@@ -322,6 +322,44 @@ export function SettingsScreen({
         </Pressable>
       </View>
 
+      {/* 快捷键（web 端） */}
+      <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
+        {t('settings.shortcuts')}
+      </Text>
+      <View
+        style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      >
+        {[
+          { label: t('settings.shortcutTabs'), keys: ['1', '2', '3', '4'] },
+          { label: t('settings.shortcutRefresh'), keys: ['R'] },
+          { label: t('settings.shortcutSearch'), keys: ['/'] },
+          { label: t('settings.shortcutNext'), keys: ['J'] },
+          { label: t('settings.shortcutPrev'), keys: ['K'] },
+          { label: t('settings.shortcutMarkAll'), keys: ['A'] },
+        ].map((item) => (
+          <View key={item.label} style={styles.shortcutRow}>
+            <Text numberOfLines={1} style={{ color: palette.text, fontSize: 12.5, flex: 1 }}>
+              {item.label}
+            </Text>
+            <View style={styles.keycapRow}>
+              {item.keys.map((key) => (
+                <View
+                  key={key}
+                  style={[styles.keycap, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+                >
+                  <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '700' }}>
+                    {key}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ))}
+        <Text style={{ color: palette.textFaint, fontSize: 10 }}>
+          {t('settings.shortcutsWebOnly')}
+        </Text>
+      </View>
+
       <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
         {t('settings.groupAi')}
       </Text>
@@ -606,6 +644,26 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shortcutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+    paddingVertical: 7,
+  },
+  keycapRow: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  keycap: {
+    minWidth: 24,
+    height: 24,
+    paddingHorizontal: 6,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

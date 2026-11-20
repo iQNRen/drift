@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -28,6 +28,7 @@ import { categoryIconWith } from '../lib/categoryIcon';
 import { t as tModule, useI18n } from '../lib/i18n';
 import { Tip } from '../components/Tip';
 import { useTabBarHide } from '../lib/useTabBarHide';
+import { useShortcut } from '../lib/shortcuts';
 import { useStore } from '../store';
 import { noFocusRing, radius, space } from '../theme';
 import type { Article, TimelineFilter } from '../types';
@@ -83,6 +84,7 @@ export function TimelineScreen({
   const resetRenderLimit = () => setRenderLimit(RENDER_CHUNK);
   const webPull = usePullToRefresh(refreshAll, refreshing);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
+  const scrollYRef = useRef(0);
 
   const unreadCount = useMemo(() => articles.filter((a) => !a.read).length, [articles]);
   const brokenFeeds = feeds.filter((f) => f.error);
@@ -224,6 +226,24 @@ export function TimelineScreen({
     );
   };
 
+  // web 快捷键
+  useShortcut('search', () => setSearchOpen(true));
+  useShortcut('markAllRead', confirmMarkAllRead);
+  const scrollByKey = useCallback(
+    (dy: number) => {
+      const list = listRef.current as unknown as {
+        getScrollResponder?: () => {
+          scrollTo?: (opts: { y: number; animated?: boolean }) => void;
+        } | null;
+      } | null;
+      const responder = list?.getScrollResponder?.();
+      responder?.scrollTo?.({ y: Math.max(0, scrollYRef.current + dy), animated: true });
+    },
+    [listRef]
+  );
+  useShortcut('timeline:next', () => scrollByKey(520));
+  useShortcut('timeline:prev', () => scrollByKey(-520));
+
   const emptyState = query.trim()
     ? {
         glyph: '◌',
@@ -250,6 +270,7 @@ export function TimelineScreen({
           };
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollYRef.current = event.nativeEvent.contentOffset.y;
     const next = event.nativeEvent.contentOffset.y > 420;
     if (next !== showTopRef.current) {
       showTopRef.current = next;
