@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
+import { relativeTime } from '../lib/format';
 import { collectTodayGroups, todayKey } from '../lib/daily';
 import { useStore } from '../store';
 import { radius, space, typeScale } from '../theme';
@@ -18,9 +19,14 @@ export function DailyScreen({
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
 
-  // 实时按来源分组展示今天更新的文章（总结「更新的这些 RSS 源」）
-  const groups = collectTodayGroups(articles, feeds);
-  const total = groups.reduce((sum, g) => sum + g.items.length, 0);
+  // 今日更新的源（按最后更新时间倒序）+ 今日无更新的源（所有源总览，一眼看全）
+  const activeGroups = collectTodayGroups(articles, feeds);
+  const activeIds = useMemo(() => new Set(activeGroups.map((g) => g.feed.id)), [activeGroups]);
+  const idleFeeds = useMemo(
+    () => feeds.filter((f) => !activeIds.has(f.id)),
+    [feeds, activeIds]
+  );
+  const total = activeGroups.reduce((sum, g) => sum + g.items.length, 0);
   const dateLabel = todayKey();
 
   const openArticle = (url: string) => {
@@ -66,12 +72,13 @@ export function DailyScreen({
           <View style={styles.overviewRow}>
             <Text style={[styles.cardTitle, { color: palette.text }]}>{dateLabel}</Text>
             <Text style={{ color: palette.textMuted, fontSize: 12 }}>
-              {groups.length} {t('daily.unitSource')} · {total} {t('daily.unitArticle')}
+              {t('daily.allSources', { n: feeds.length })} ·{' '}
+              {t('daily.todayUpdated', { n: total })}
             </Text>
           </View>
         </View>
 
-        {groups.length === 0 ? (
+        {activeGroups.length === 0 ? (
           <View style={{ gap: space.lg }}>
             <Text
               style={{
@@ -92,7 +99,7 @@ export function DailyScreen({
             <Text style={[styles.sectionTitle, { color: palette.text }]}>
               {t('daily.articlesTitle')}
             </Text>
-            {groups.map((g, gi) => (
+            {activeGroups.map((g, gi) => (
               <View key={g.feed.id} style={{ gap: 2 }}>
                 {gi > 0 ? (
                   <View
@@ -132,16 +139,64 @@ export function DailyScreen({
                         color={palette.accent}
                         style={{ marginTop: 2 }}
                       />
-                      <Text
-                        style={{ color: palette.text, fontSize: 13, lineHeight: 19, flex: 1 }}
-                      >
-                        {a.title}
-                      </Text>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text
+                          style={{
+                            color: palette.text,
+                            fontSize: 13,
+                            lineHeight: 19,
+                            fontWeight: '600' as const,
+                          }}
+                          numberOfLines={2}
+                        >
+                          {a.title}
+                        </Text>
+                        {a.summary ? (
+                          <Text
+                            style={{
+                              color: palette.textMuted,
+                              fontSize: 11.5,
+                              lineHeight: 16,
+                            }}
+                            numberOfLines={2}
+                          >
+                            {a.summary}
+                          </Text>
+                        ) : null}
+                        <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>
+                          {relativeTime(a.publishedAt)}
+                        </Text>
+                      </View>
                     </View>
                   </Pressable>
                 ))}
               </View>
             ))}
+            {idleFeeds.length > 0 ? (
+              <View style={{ gap: 2, marginTop: 6 }}>
+                <View
+                  style={{
+                    height: StyleSheet.hairlineWidth,
+                    backgroundColor: palette.border,
+                    marginBottom: 4,
+                  }}
+                />
+                {idleFeeds.map((f) => (
+                  <View key={f.id} style={styles.idleRow}>
+                    <View style={[styles.feedDot, { backgroundColor: palette.border }]} />
+                    <Text
+                      style={{ color: palette.textMuted, fontSize: 12.5, flex: 1 }}
+                      numberOfLines={1}
+                    >
+                      {f.title}
+                    </Text>
+                    <Text style={{ color: palette.textFaint, fontSize: 11 }}>
+                      {t('daily.noUpdate')}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
         )}
       </ScrollView>
@@ -216,5 +271,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 7,
     paddingVertical: 5,
+  },
+  idleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 4,
   },
 });

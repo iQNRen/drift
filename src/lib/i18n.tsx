@@ -31,6 +31,7 @@ const zh = {
   // 我的页
   'me.subtitle': '个人中心',
   'me.tagline': '你的私人阅读空间',
+  'me.readingSummary': '{feeds} 个订阅源 · 已读 {read} · 未读 {unread}',
   'me.settingsDetail': '外观、数据、通知与更多偏好',
   'me.migrateDetail': '扫码或生成二维码，换设备迁移订阅',
 
@@ -226,6 +227,9 @@ const zh = {
   'daily.openFail': '打开失败，请稍后再试',
   'daily.unitSource': '源',
   'daily.unitArticle': '篇',
+  'daily.allSources': '全部 {n} 个源',
+  'daily.todayUpdated': '今日更新 {n} 篇',
+  'daily.noUpdate': '今日无更新',
   'settings.feedback': '反馈 / 提交 Bug',
   'settings.feedbackDetail': '保存到 GitHub 仓库',
   'migrate.title': '扫一扫迁移',
@@ -667,6 +671,7 @@ const en: Record<I18nKey, string> = {
 
   'me.subtitle': 'Personal center',
   'me.tagline': 'Your private reading space',
+  'me.readingSummary': '{feeds} feeds · {read} read · {unread} unread',
   'me.settingsDetail': 'Appearance, data, notifications & more',
   'me.migrateDetail': 'Scan or generate a QR to migrate subscriptions',
 
@@ -862,6 +867,9 @@ const en: Record<I18nKey, string> = {
   'daily.openFail': 'Failed to open, try later',
   'daily.unitSource': 'sources',
   'daily.unitArticle': 'articles',
+  'daily.allSources': '{n} sources total',
+  'daily.todayUpdated': '{n} updated today',
+  'daily.noUpdate': 'No updates today',
   'settings.feedback': 'Feedback / Report bug',
   'settings.feedbackDetail': 'Saved to GitHub repo',
   'migrate.title': 'QR migration',

@@ -140,22 +140,7 @@ export function computePersona(input: PersonaInput): Persona {
     : 0;
 
   // 连续活跃天数：从今天（或昨天）往前数，每天都活跃
-  const activeDays = new Set(
-    usageStats
-      .filter((s) => s.openMs > 0 || s.readCount > 0 || s.refreshCount > 0)
-      .map((s) => s.date)
-  );
-  let streak = 0;
-  const cursor = new Date();
-  // 今天还没活跃不算断签，从昨天开始数
-  if (!activeDays.has(todayKey)) cursor.setDate(cursor.getDate() - 1);
-  for (let i = 0; i < 365; i++) {
-    const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
-    const key = `${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`;
-    if (!activeDays.has(key)) break;
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
+  const streak = computeStreak(usageStats, todayKey);
 
   // 范围内活跃日与日均
   const rangeDays = usageStats.filter(
@@ -200,4 +185,25 @@ function dateKeyOf(ms: number): string {
   const d = new Date(ms);
   const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** 连续活跃天数：从今天（或昨天）往前数，每天都活跃；供画像与「我的」身份卡共用 */
+export function computeStreak(usageStats: UsageStat[], todayKey: string): number {
+  const activeDays = new Set(
+    usageStats
+      .filter((s) => s.openMs > 0 || s.readCount > 0 || s.refreshCount > 0)
+      .map((s) => s.date)
+  );
+  let streak = 0;
+  const cursor = new Date();
+  // 今天还没活跃不算断签，从昨天开始数
+  if (!activeDays.has(todayKey)) cursor.setDate(cursor.getDate() - 1);
+  for (let i = 0; i < 365; i++) {
+    const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
+    const key = `${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`;
+    if (!activeDays.has(key)) break;
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
 }

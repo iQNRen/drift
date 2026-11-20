@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import Constants from 'expo-constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Tip } from '../components/Tip';
 import { useI18n } from '../lib/i18n';
+import { computeStreak } from '../lib/persona';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
@@ -22,7 +23,7 @@ export function MeScreen({
   onAddFeed: () => void;
   onTabBarVisibility?: (hidden: boolean) => void;
 }) {
-  const { palette } = useStore();
+  const { palette, articles, feeds, notes, usageStats } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -34,6 +35,20 @@ export function MeScreen({
 
   const appName = Constants.expoConfig?.name ?? 'drift';
   const version = Constants.expoConfig?.version ?? '1.0.0';
+
+  // 身份卡的实时阅读数据
+  const readTotal = articles.filter((a) => a.read).length;
+  const unread = articles.length - readTotal;
+  const starred = articles.filter((a) => a.starred).length;
+  const todayKey = useMemo(() => {
+    const d = new Date();
+    const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }, []);
+  const streak = useMemo(
+    () => computeStreak(usageStats, todayKey),
+    [usageStats, todayKey]
+  );
 
   return (
     <>
@@ -66,42 +81,66 @@ export function MeScreen({
           }
         />
 
-        {/* 个人卡片 */}
-        <View
-          style={[styles.profile, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        {/* 阅读身份卡：实时数据 + 点按直达使用统计 */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('stats.title')}
+          onPress={() => setStatsOpen(true)}
+          style={({ pressed }) => [
+            styles.profile,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
         >
           <View style={[styles.avatar, { backgroundColor: palette.accentSoft }]}>
             <Ionicons name="person" size={26} color={palette.accent} />
           </View>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={[styles.appName, { color: palette.text }]}>{appName}</Text>
-            <Text style={{ color: palette.textMuted, fontSize: 12 }}>
-              {t('me.tagline')} · {t('about.version')} {version}
+          <View style={{ flex: 1, gap: 5 }}>
+            <View style={styles.nameRow}>
+              <Text style={[styles.appName, { color: palette.text }]}>{appName}</Text>
+              <Text
+                style={[
+                  styles.versionChip,
+                  { color: palette.textFaint, backgroundColor: palette.surfaceAlt },
+                ]}
+              >
+                v{version}
+              </Text>
+            </View>
+            <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 12 }}>
+              {t('me.readingSummary', { feeds: feeds.length, read: readTotal, unread })}
             </Text>
+            <View style={styles.chipRow}>
+              <View style={[styles.miniChip, { backgroundColor: palette.accentSoft }]}>
+                <Ionicons name="flame" size={11} color={palette.accent} />
+                <Text style={{ color: palette.accent, fontSize: 10.5, fontWeight: '700' }}>
+                  {t('stats.habitStreak', { n: streak })}
+                </Text>
+              </View>
+              <View style={[styles.miniChip, { backgroundColor: palette.surfaceAlt }]}>
+                <Ionicons name="star" size={11} color={palette.textMuted} />
+                <Text style={{ color: palette.textMuted, fontSize: 10.5 }}>
+                  {t('stats.starredCount', { n: starred })}
+                </Text>
+              </View>
+              <View style={[styles.miniChip, { backgroundColor: palette.surfaceAlt }]}>
+                <Ionicons name="create-outline" size={11} color={palette.textMuted} />
+                <Text style={{ color: palette.textMuted, fontSize: 10.5 }}>
+                  {t('stats.noteCount', { n: notes.length })}
+                </Text>
+              </View>
+            </View>
           </View>
-        </View>
+          <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
+        </Pressable>
 
         {/* 功能入口 */}
         <View
           style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}
         >
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setStatsOpen(true)}
-            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <View style={[styles.rowIcon, { backgroundColor: palette.surfaceAlt }]}>
-              <Ionicons name="stats-chart-outline" size={16} color={palette.accent} />
-            </View>
-            <View style={styles.rowMain}>
-              <Text style={[styles.rowTitle, { color: palette.text }]}>{t('stats.title')}</Text>
-              <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
-                {t('settings.statsDetail')}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
-          </Pressable>
-          <View style={[styles.divider, { backgroundColor: palette.border }]} />
           <Pressable
             accessibilityRole="button"
             onPress={() => setSettingsOpen(true)}
@@ -217,6 +256,32 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  versionChip: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  miniChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
   },
   appName: {
     fontSize: 17,
