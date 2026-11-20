@@ -104,7 +104,17 @@ export function FeedbackScreen({
       ]}
     >
       <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: palette.text }]}>{t('feedback.title')}</Text>
+        <View style={styles.headerLeft}>
+          <Pressable
+            onPress={onClose}
+            hitSlop={10}
+            accessibilityLabel={t('common.back')}
+            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="arrow-back" size={22} color={palette.text} />
+          </Pressable>
+          <Text style={[styles.headerTitle, { color: palette.text }]}>{t('feedback.title')}</Text>
+        </View>
         <Pressable
           onPress={onClose}
           hitSlop={10}
@@ -283,6 +293,11 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: typeScale.title,
     fontWeight: '800',
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
   },
   closeBtn: {
     width: 34,

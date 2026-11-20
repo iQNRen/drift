@@ -316,6 +316,21 @@ export function AgentScreen({
 
             <View style={styles.header}>
               <View style={styles.headerLeft}>
+                <Pressable
+                  onPress={onClose}
+                  hitSlop={10}
+                  accessibilityLabel={t('common.back')}
+                  style={({ pressed }) => [
+                    styles.closeButton,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      opacity: pressed ? 0.65 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons name="arrow-back" size={18} color={palette.text} />
+                </Pressable>
                 <View style={[styles.mark, { backgroundColor: palette.accentSoft }]}>
                   <Ionicons name="sparkles" size={16} color={palette.accent} />
                 </View>
