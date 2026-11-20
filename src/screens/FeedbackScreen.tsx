@@ -364,8 +364,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: radius.md,
-    minHeight: 48,
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 11,
+    minWidth: 176,
+    borderRadius: radius.pill,
   },
 });
