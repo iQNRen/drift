@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, AppState, BackHandler, StyleSheet, View } from 'react-native';
+import { Alert, Animated, AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AddFeedModal } from './src/components/AddFeedModal';
@@ -142,6 +142,27 @@ function Root() {
     const timer = setTimeout(runAutoSync, 1600);
     return () => clearTimeout(timer);
   }, [ready, runAutoSync]);
+
+  // web 端：鼠标点击自定义按钮（tabindex div）时 Chrome 会画一圈自适应描边，非常丑。
+  // 这里关掉鼠标路径的描边，键盘导航保留主题色描边（无障碍不受影响）。
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const style = document.createElement('style');
+    style.textContent = `
+      [role="button"]:focus:not(:focus-visible),
+      [role="tab"]:focus:not(:focus-visible),
+      [role="switch"]:focus:not(:focus-visible),
+      div[tabindex]:focus:not(:focus-visible) { outline: none; }
+      [role="button"]:focus-visible,
+      [role="tab"]:focus-visible,
+      [role="switch"]:focus-visible,
+      div[tabindex]:focus-visible {
+        outline: 2px solid ${palette.accent}66;
+        outline-offset: 2px;
+      }`;
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, [palette.accent]);
 
   // 启动补生成今日日报（app 打开时，若今天未生成且当天有新文章）
   useEffect(() => {

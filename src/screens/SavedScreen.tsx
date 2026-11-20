@@ -254,7 +254,17 @@ export function SavedScreen({
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   onPress={() => switchTab(key)}
-                  style={[styles.segItem, active && { backgroundColor: palette.surface }]}
+                  style={[
+                    styles.segItem,
+                    active && {
+                      backgroundColor: palette.surface,
+                      shadowColor: '#000000',
+                      shadowOpacity: 0.08,
+                      shadowRadius: 5,
+                      shadowOffset: { width: 0, height: 1 },
+                      elevation: 1,
+                    },
+                  ]}
                 >
                   <Text
                     style={{
