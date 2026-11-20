@@ -93,6 +93,26 @@ export type AiConfig = {
   model: string;
 };
 
+/** AI 助手聊天消息（持久化到会话） */
+export type AgentChatMsg = {
+  id: string;
+  role: 'user' | 'agent';
+  text: string;
+  ts: number;
+  articles?: { id: string; title: string; feedTitle: string; time: string }[];
+  /** 用户发送的图片（base64 dataUrl，走多模态） */
+  image?: string;
+};
+
+/** AI 助手聊天会话（多会话，可新建/切换/删除） */
+export type AgentChatSession = {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  messages: AgentChatMsg[];
+};
+
 export type AppState = {
   feeds: Feed[];
   articles: Article[];
@@ -116,6 +136,10 @@ export type AppState = {
   notifications?: AppNotification[];
   /** 配置化插件 */
   plugins?: Plugin[];
+  /** AI 助手聊天会话（多会话持久化） */
+  agentSessions?: AgentChatSession[];
+  /** 当前激活的聊天会话 id */
+  activeAgentSessionId?: string | null;
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';

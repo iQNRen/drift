@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -15,22 +15,16 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { AgentArticleRef, AgentContext } from '../lib/agent';
+import type { AgentContext } from '../lib/agent';
 import { AGENT_QUICK, runAgent } from '../lib/agent';
 import { RichText } from '../components/RichText';
 import { useI18n, type I18nKey } from '../lib/i18n';
 import { downloadBackup, loadWebDavConfig, uploadBackup } from '../lib/webdav';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
+import type { AgentChatMsg } from '../types';
 
-type AgentMsg = {
-  id: string;
-  role: 'user' | 'agent';
-  text: string;
-  ts: number;
-  articles?: AgentArticleRef[];
-  image?: string;
-};
+type AgentMsg = AgentChatMsg;
 
 // 极简 Web Speech API 类型（仅声明用到的成员，避免引入完整 DOM 类型）
 type SpeechRecognitionLike = {
@@ -92,32 +86,32 @@ export function AgentScreen({
     getSnapshot,
     applyBackup,
     showToast,
+    agentSessions,
+    activeAgentSessionId,
+    createAgentSession,
+    appendAgentMessage,
+    setActiveAgentSession,
+    deleteAgentSession,
   } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const [messages, setMessages] = useState<AgentMsg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
-  const [welcomeTs] = useState(() => Date.now());
+  const [sessionsOpen, setSessionsOpen] = useState(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const recogRef = useRef<SpeechRecognitionLike | null>(null);
 
-  // 欢迎语用派生值注入（避免 effect 内同步 setState）：无消息时展示欢迎卡片
-  const welcomeMsg = useMemo<AgentMsg>(
-    () => ({ id: 'welcome', role: 'agent', text: t('agent.welcomeText'), ts: welcomeTs }),
-    [t, welcomeTs]
-  );
-  const displayMessages = useMemo(
-    () => (messages.length === 0 ? [welcomeMsg] : messages),
-    [messages, welcomeMsg]
-  );
+  // 当前激活会话（无激活则回退第一个；都没有则为 null，首次发送自动新建）
+  const activeSession =
+    agentSessions.find((s) => s.id === activeAgentSessionId) ?? agentSessions[0] ?? null;
+  const messages = activeSession?.messages ?? [];
 
   useEffect(() => {
     if (!visible) return;
     const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
     return () => clearTimeout(timer);
-  }, [visible, displayMessages.length, busy]);
+  }, [visible, messages.length, busy]);
 
   // 关闭时停掉语音识别
   useEffect(() => {
@@ -164,19 +158,25 @@ export function AgentScreen({
     setInput('');
     // eslint-disable-next-line react-hooks/purity -- 事件回调内生成时间戳是合理副作用
     const stamp = Date.now();
-    setMessages((prev) => [...prev, { id: `u${stamp}`, role: 'user', text: content, ts: stamp }]);
+    // 无会话时自动新建一个，再写入
+    const sid = activeSession ? activeSession.id : createAgentSession();
+    appendAgentMessage(sid, { id: `u${stamp}`, role: 'user', text: content, ts: stamp });
     setBusy(true);
     try {
       const reply = await runAgent(content, ctx);
-      setMessages((prev) => [
-        ...prev,
-        { id: `a${stamp}`, role: 'agent', ts: Date.now(), ...reply },
-      ]);
+      appendAgentMessage(sid, {
+        id: `a${stamp}`,
+        role: 'agent',
+        ts: stamp,
+        ...reply,
+      });
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        { id: `e${stamp}`, role: 'agent', ts: Date.now(), text: t('agent.error') },
-      ]);
+      appendAgentMessage(sid, {
+        id: `e${stamp}`,
+        role: 'agent',
+        ts: stamp,
+        text: t('agent.error'),
+      });
     } finally {
       setBusy(false);
     }
@@ -216,22 +216,30 @@ export function AgentScreen({
     setInput('');
     // eslint-disable-next-line react-hooks/purity -- 事件回调内生成时间戳是合理副作用
     const stamp = Date.now();
-    setMessages((prev) => [
-      ...prev,
-      { id: `u${stamp}`, role: 'user', text: text || '📷', ts: stamp, image: dataUrl },
-    ]);
+    const sid = activeSession ? activeSession.id : createAgentSession();
+    appendAgentMessage(sid, {
+      id: `u${stamp}`,
+      role: 'user',
+      text: text || '📷',
+      ts: stamp,
+      image: dataUrl,
+    });
     setBusy(true);
     try {
       const reply = await runAgent(text || '请描述这张图片。', ctx, dataUrl);
-      setMessages((prev) => [
-        ...prev,
-        { id: `a${stamp}`, role: 'agent', ts: Date.now(), ...reply },
-      ]);
+      appendAgentMessage(sid, {
+        id: `a${stamp}`,
+        role: 'agent',
+        ts: stamp,
+        ...reply,
+      });
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        { id: `e${stamp}`, role: 'agent', ts: Date.now(), text: t('agent.error') },
-      ]);
+      appendAgentMessage(sid, {
+        id: `e${stamp}`,
+        role: 'agent',
+        ts: stamp,
+        text: t('agent.error'),
+      });
     } finally {
       setBusy(false);
     }
@@ -284,9 +292,10 @@ export function AgentScreen({
     setListening(false);
   };
 
-  const onlyWelcome = displayMessages.length <= 1;
+  const onlyWelcome = messages.length === 0;
 
   return (
+    <>
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -323,20 +332,38 @@ export function AgentScreen({
                   </Text>
                 </View>
               </View>
-              <Pressable
-                onPress={onClose}
-                hitSlop={10}
-                style={({ pressed }) => [
-                  styles.closeButton,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.border,
-                    opacity: pressed ? 0.65 : 1,
-                  },
-                ]}
-              >
-                <Ionicons name="close" size={17} color={palette.text} />
-              </Pressable>
+              <View style={styles.headerActions}>
+                <Pressable
+                  onPress={() => setSessionsOpen(true)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('agent.sessions')}
+                  style={({ pressed }) => [
+                    styles.closeButton,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      opacity: pressed ? 0.65 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons name="chatbubbles-outline" size={16} color={palette.text} />
+                </Pressable>
+                <Pressable
+                  onPress={onClose}
+                  hitSlop={10}
+                  style={({ pressed }) => [
+                    styles.closeButton,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      opacity: pressed ? 0.65 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons name="close" size={17} color={palette.text} />
+                </Pressable>
+              </View>
             </View>
 
             <ScrollView
@@ -348,7 +375,7 @@ export function AgentScreen({
               {onlyWelcome ? (
                 <WelcomeCard palette={palette} />
               ) : (
-                displayMessages.map((message) => (
+                messages.map((message) => (
                   <Bubble
                     key={message.id}
                     message={message}
@@ -470,6 +497,116 @@ export function AgentScreen({
         </Pressable>
       </KeyboardAvoidingView>
     </Modal>
+
+    {/* 聊天记录 / 会话管理 */}
+    <Modal
+      visible={sessionsOpen}
+      transparent
+      animationType="slide"
+      onRequestClose={() => setSessionsOpen(false)}
+    >
+      <View style={styles.flex}>
+        <Pressable style={styles.overlay} onPress={() => setSessionsOpen(false)}>
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: palette.bg,
+                paddingBottom: Math.max(insets.bottom, space.sm),
+              },
+            ]}
+          >
+            <View style={[styles.handle, { backgroundColor: palette.border }]} />
+            <View style={styles.sessionsHeader}>
+              <Text style={[styles.sessionsTitle, { color: palette.text }]}>
+                {t('agent.sessions')}
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setSessionsOpen(false);
+                  createAgentSession();
+                }}
+                style={({ pressed }) => [
+                  styles.sessionsNew,
+                  {
+                    backgroundColor: palette.accent,
+                    opacity: pressed ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <Ionicons name="add" size={15} color={palette.accentText} />
+                <Text style={{ color: palette.accentText, fontSize: 12.5, fontWeight: '700' }}>
+                  {t('agent.newChat')}
+                </Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.sessionsList} keyboardShouldPersistTaps="handled">
+              {agentSessions.length === 0 ? (
+                <Text style={[styles.sessionsEmpty, { color: palette.textMuted }]}>
+                  {t('agent.noSessions')}
+                </Text>
+              ) : (
+                agentSessions.map((session) => {
+                  const active = session.id === activeSession?.id;
+                  const last = session.messages[session.messages.length - 1];
+                  const time = last
+                    ? new Date(last.ts).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '';
+                  return (
+                    <Pressable
+                      key={session.id}
+                      onPress={() => {
+                        setActiveAgentSession(session.id);
+                        setSessionsOpen(false);
+                      }}
+                      style={({ pressed }) => [
+                        styles.sessionRow,
+                        {
+                          backgroundColor: active ? palette.surfaceAlt : palette.surface,
+                          borderColor: active ? palette.accent : palette.border,
+                          opacity: pressed ? 0.7 : 1,
+                        },
+                      ]}
+                    >
+                      <View style={styles.sessionMain}>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.sessionTitle,
+                            { color: active ? palette.accent : palette.text },
+                          ]}
+                        >
+                          {session.title}
+                        </Text>
+                        <Text style={[styles.sessionMeta, { color: palette.textMuted }]}>
+                          {session.messages.length} · {time}
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => deleteAgentSession(session.id)}
+                        hitSlop={8}
+                        accessibilityLabel={t('agent.deleteSession')}
+                        style={({ pressed }) => [
+                          styles.sessionDelete,
+                          { opacity: pressed ? 0.6 : 1 },
+                        ]}
+                      >
+                        <Ionicons name="trash-outline" size={16} color={palette.danger} />
+                      </Pressable>
+                    </Pressable>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </View>
+    </Modal>
+    </>
   );
 }
 
@@ -684,6 +821,69 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sessionsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.lg,
+    paddingBottom: space.sm,
+  },
+  sessionsTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  sessionsNew: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 32,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+  },
+  sessionsList: {
+    flexGrow: 0,
+    maxHeight: '60%',
+  },
+  sessionsEmpty: {
+    textAlign: 'center',
+    fontSize: 12.5,
+    paddingVertical: space.xl,
+  },
+  sessionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    marginHorizontal: space.lg,
+    marginBottom: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sessionMain: {
+    flex: 1,
+    gap: 3,
+  },
+  sessionTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  sessionMeta: {
+    fontSize: 10.5,
+  },
+  sessionDelete: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },

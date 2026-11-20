@@ -20,7 +20,7 @@ import type { MigratePayload } from './lib/migrate';
 import type { BackupPayload } from './lib/webdav-core';
 import type { RemoteConfig } from './lib/remoteConfig';
 import { darkPalette, FEED_COLORS, lightPalette, type Palette, type ThemeMode } from './theme';
-import type { AiConfig, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, Plugin, ReaderFont } from './types';
+import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, Plugin, ReaderFont } from './types';
 
 const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
 
@@ -79,6 +79,12 @@ type StoreValue = {
   addPlugin: (p: Omit<Plugin, 'id'>) => void;
   removePlugin: (id: string) => void;
   togglePlugin: (id: string) => void;
+  agentSessions: AgentChatSession[];
+  activeAgentSessionId: string | null;
+  createAgentSession: () => string;
+  appendAgentMessage: (sessionId: string, msg: AgentChatMsg) => void;
+  setActiveAgentSession: (id: string) => void;
+  deleteAgentSession: (id: string) => void;
   showToast: (message: string) => void;
   resetLocal: () => Promise<void>;
 };
@@ -101,6 +107,8 @@ function initialState(): AppState {
     aiSummary: false,
     aiConfig: EMPTY_AI,
     categoriesSeeded: true,
+    agentSessions: [],
+    activeAgentSessionId: null,
   };
 }
 
@@ -150,6 +158,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           dailyReports: stored.dailyReports ?? [],
           notifications: stored.notifications ?? [],
           plugins: stored.plugins ?? [],
+          agentSessions: stored.agentSessions ?? [],
+          activeAgentSessionId: stored.activeAgentSessionId ?? null,
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
           aiConfig: stored.aiConfig ?? EMPTY_AI,
@@ -185,10 +195,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const isDark = state.themeMode === 'system' ? scheme === 'dark' : state.themeMode === 'dark';
   const basePalette = isDark ? darkPalette : lightPalette;
-  const palette =
-    Object.keys(themeOverrides).length > 0
-      ? { ...basePalette, ...themeOverrides }
-      : basePalette;
+  const palette = useMemo(
+    () =>
+      Object.keys(themeOverrides).length > 0
+        ? { ...basePalette, ...themeOverrides }
+        : basePalette,
+    [basePalette, themeOverrides]
+  );
 
   const refreshAll = useCallback(async () => {
     if (refreshingRef.current) return;
@@ -656,6 +669,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  // ---- AI 助手聊天会话（多会话持久化） ----
+  const createAgentSession = useCallback((): string => {
+    const id = `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const now = Date.now();
+    setState((prev) => ({
+      ...prev,
+      agentSessions: [
+        { id, title: '新聊天', createdAt: now, updatedAt: now, messages: [] },
+        ...(prev.agentSessions ?? []),
+      ].slice(0, 20),
+      activeAgentSessionId: id,
+    }));
+    return id;
+  }, []);
+
+  const appendAgentMessage = useCallback((sessionId: string, msg: AgentChatMsg) => {
+    setState((prev) => ({
+      ...prev,
+      agentSessions: (prev.agentSessions ?? []).map((s) => {
+        if (s.id !== sessionId) return s;
+        const messages = [...s.messages, msg].slice(-200);
+        // 会话标题取第一条用户文字消息前 14 字
+        const firstUser = messages.find((m) => m.role === 'user' && m.text && m.text !== '📷');
+        const title = firstUser ? firstUser.text.slice(0, 14) : s.title;
+        return { ...s, messages, updatedAt: msg.ts, title };
+      }),
+    }));
+  }, []);
+
+  const setActiveAgentSession = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, activeAgentSessionId: id }));
+  }, []);
+
+  const deleteAgentSession = useCallback((id: string) => {
+    setState((prev) => {
+      const sessions = (prev.agentSessions ?? []).filter((s) => s.id !== id);
+      const active =
+        prev.activeAgentSessionId === id
+          ? sessions[0]?.id ?? null
+          : prev.activeAgentSessionId ?? null;
+      return { ...prev, agentSessions: sessions, activeAgentSessionId: active };
+    });
+  }, []);
+
   const getSnapshot = useCallback((): BackupPayload => {    const current = stateRef.current;
     return {
       version: 1,
@@ -800,6 +857,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addPlugin,
       removePlugin,
       togglePlugin,
+      agentSessions: state.agentSessions ?? [],
+      activeAgentSessionId: state.activeAgentSessionId ?? null,
+      createAgentSession,
+      appendAgentMessage,
+      setActiveAgentSession,
+      deleteAgentSession,
       showToast,
       resetLocal,
     }),
@@ -812,6 +875,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.dailyReports,
       state.notifications,
       state.plugins,
+      state.agentSessions,
+      state.activeAgentSessionId,
       state.autoHideTabBar,
       state.aiSummary,
       state.aiConfig,
@@ -854,6 +919,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addPlugin,
       removePlugin,
       togglePlugin,
+      createAgentSession,
+      appendAgentMessage,
+      setActiveAgentSession,
+      deleteAgentSession,
       showToast,
       resetLocal,
     ]

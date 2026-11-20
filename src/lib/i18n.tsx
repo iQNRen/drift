@@ -492,6 +492,10 @@ const zh = {
   'agent.imagePickFail': '选择图片失败',
   'agent.imageReadFail': '读取图片失败',
   'agent.imageTooLarge': '图片太大，请换一张小一点的',
+  'agent.sessions': '聊天记录',
+  'agent.newChat': '新建聊天',
+  'agent.noSessions': '还没有聊天记录，点击右上角「新建聊天」开始',
+  'agent.deleteSession': '删除该聊天',
   'agent.webdavNeedConfig':
     '还没配置 WebDAV。到 设置 → WebDAV 备份与恢复 里点「坚果云」，填账号和应用密码。',
   'agent.webdavNeedConfigShort': '还没配置 WebDAV。先到设置里填好坚果云地址和账号。',
@@ -981,6 +985,10 @@ const en: Record<I18nKey, string> = {
   'agent.imagePickFail': 'Failed to pick image',
   'agent.imageReadFail': 'Failed to read image',
   'agent.imageTooLarge': 'Image too large, pick a smaller one',
+  'agent.sessions': 'Chat history',
+  'agent.newChat': 'New chat',
+  'agent.noSessions': 'No chat history yet. Tap "New chat" in the top-right to start.',
+  'agent.deleteSession': 'Delete this chat',
   'agent.webdavNeedConfig':
     'WebDAV not configured. Go to Settings → WebDAV backup & restore, tap "Nutstore", and fill in the account and app password.',
   'agent.webdavNeedConfigShort':
