@@ -11,6 +11,7 @@ import {
   Share,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -35,6 +36,9 @@ import type { Feed } from '../types';
 const IMG_MARKER = /^\[img:([^\]]+)\]$/;
 const VIDEO_MARKER = /^\[video:([^\]]+)\]$/;
 const IFRAME_MARKER = /^\[iframe:([^\]]+)\]$/;
+
+/** 询问 AI 的一次问答（对话形式可追问） */
+type AskTurn = { id: number; question: string; answer: string };
 
 export function ArticleScreen({
   articleId,
@@ -62,14 +66,14 @@ export function ArticleScreen({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiFailed, setAiFailed] = useState(false);
   const aiCacheRef = useRef(new Map<string, string[]>());
-  // 询问 AI
-  const [askSheet, setAskSheet] = useState<SheetState | null>(null);
+  // 询问 AI（对话形式，可追问）
   const [askResult, setAskResult] = useState<{
-    question: string;
-    answer: string;
-    mode?: 'ask' | 'translate';
+    mode: 'ask' | 'translate';
+    turns: AskTurn[];
   } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [askInput, setAskInput] = useState('');
+  const turnIdRef = useRef(0);
   // web 端选中文字 → 记笔记
   const [selectedText, setSelectedText] = useState<string | null>(null);
   // 记笔记浮动按钮的定位锚点（选区下方，视口坐标）
@@ -270,31 +274,45 @@ export function ArticleScreen({
     });
   };
 
-  const openAskSheet = () => {
-    setAskSheet({
-      type: 'prompt',
-      title: t('article.aiAskTitle'),
-      placeholder: t('article.aiAskPlaceholder'),
-      submitLabel: t('article.aiAskSubmit'),
-      onSubmit: (question) => {
-        if (!question.trim()) return;
-        runAsk(question.trim());
-      },
-    });
+  const openAsk = () => {
+    setAskInput('');
+    setAskResult({ mode: 'ask', turns: [] });
   };
 
   const runAsk = async (question: string) => {
+    const id = ++turnIdRef.current;
     setAsking(true);
-    setAskResult({ question, answer: '' });
+    setAskResult((prev) => ({
+      mode: 'ask',
+      turns: [...(prev?.mode === 'ask' ? prev.turns : []), { id, question, answer: '' }],
+    }));
     try {
       const answer = await aiAsk(question, article.title, article.content || article.summary);
-      setAskResult({ question, answer });
+      setAskResult((prev) =>
+        prev
+          ? { mode: 'ask', turns: prev.turns.map((t) => (t.id === id ? { ...t, answer } : t)) }
+          : prev
+      );
     } catch (error) {
-      setAskResult({ question, answer: '' });
-      showToast(error instanceof Error ? error.message : t('article.aiUnavailable'));
+      const msg = error instanceof Error ? error.message : t('article.aiUnavailable');
+      setAskResult((prev) =>
+        prev
+          ? {
+              mode: 'ask',
+              turns: prev.turns.map((t) => (t.id === id ? { ...t, answer: `⚠️ ${msg}` } : t)),
+            }
+          : prev
+      );
     } finally {
       setAsking(false);
     }
+  };
+
+  const sendAsk = () => {
+    const q = askInput.trim();
+    if (!q || asking) return;
+    setAskInput('');
+    runAsk(q);
   };
 
   const clearSelection = () => {
@@ -323,7 +341,8 @@ export function ArticleScreen({
     clearSelection();
     try {
       const out = await translateToChinese(text);
-      setAskResult({ question: text, answer: out, mode: 'translate' });
+      const id = ++turnIdRef.current;
+      setAskResult({ mode: 'translate', turns: [{ id, question: text, answer: out }] });
     } catch (error) {
       showToast(error instanceof Error ? error.message : t('article.translateFailed'));
     }
@@ -543,7 +562,7 @@ export function ArticleScreen({
               </Text>
               <View style={styles.keyHeaderRight}>
                 <Pressable
-                  onPress={openAskSheet}
+                  onPress={openAsk}
                   hitSlop={8}
                   style={({ pressed }) => [
                     styles.askButton,
@@ -687,12 +706,14 @@ export function ArticleScreen({
       ) : null}
 
       <ActionSheet sheet={noteSheet} onClose={() => setNoteSheet(null)} />
-      <ActionSheet sheet={askSheet} onClose={() => setAskSheet(null)} />
 
-      {/* 询问 AI 结果 */}
-      <Modal visible={Boolean(askResult)} transparent animationType="slide">
-        <View style={[styles.askBackdrop, { backgroundColor: 'rgba(0,0,0,0.4)' }]}>
-          <View
+      {/* 询问 AI（对话可追问）/ 翻译结果：点击外部自动关闭 */}
+      <Modal visible={Boolean(askResult)} transparent animationType="slide" onRequestClose={() => setAskResult(null)}>
+        <Pressable
+          style={[styles.askBackdrop, { backgroundColor: 'rgba(0,0,0,0.4)' }]}
+          onPress={() => setAskResult(null)}
+        >
+          <Pressable
             style={[
               styles.askPanel,
               {
@@ -701,12 +722,13 @@ export function ArticleScreen({
                 paddingBottom: insets.bottom + space.lg,
               },
             ]}
+            onPress={() => undefined}
           >
             <View style={styles.askPanelHead}>
               <View style={styles.askPanelTitleWrap}>
                 <Ionicons name="sparkles" size={14} color={palette.accent} />
                 <Text style={[styles.askPanelTitle, { color: palette.text }]}>
-                  {askResult?.mode === 'translate' ? t('article.translate') : t('article.aiAnswer')}
+                  {askResult?.mode === 'translate' ? t('article.translate') : t('article.aiAskTitle')}
                 </Text>
               </View>
               <Pressable
@@ -720,29 +742,76 @@ export function ArticleScreen({
                 <Ionicons name="close" size={15} color={palette.textMuted} />
               </Pressable>
             </View>
-            <Text style={[styles.askQuestion, { color: palette.textMuted }]}>
-              {askResult?.question}
-            </Text>
-            <ScrollView
-              style={styles.askBody}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {asking ? (
-                <View style={styles.keyLoading}>
-                  <ActivityIndicator size="small" color={palette.accent} />
-                  <Text style={{ color: palette.textMuted, fontSize: 12 }}>
-                    {t('article.aiAskReply')}
-                  </Text>
+
+            {askResult?.mode === 'translate' ? (
+              <Text style={[styles.askAnswer, { color: palette.text }]}>
+                {askResult.turns[0]?.answer || t('article.aiNoReply')}
+              </Text>
+            ) : (
+              <>
+                <ScrollView
+                  style={styles.askBody}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {askResult && askResult.turns.length > 0 ? (
+                    askResult.turns.map((turn) => (
+                      <View key={turn.id} style={styles.askTurn}>
+                        <View style={[styles.askTurnQ, { backgroundColor: palette.accentSoft }]}>
+                          <Text style={[styles.askTurnQText, { color: palette.accent }]}>
+                            {turn.question}
+                          </Text>
+                        </View>
+                        {turn.answer ? (
+                          <Text style={[styles.askAnswer, { color: palette.text }]}>
+                            {turn.answer}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ))
+                  ) : (
+                    <Text style={{ color: palette.textMuted, fontSize: 12.5, lineHeight: 18 }}>
+                      {t('article.aiAskHint')}
+                    </Text>
+                  )}
+                  {asking ? (
+                    <View style={styles.keyLoading}>
+                      <ActivityIndicator size="small" color={palette.accent} />
+                      <Text style={{ color: palette.textMuted, fontSize: 12 }}>
+                        {t('article.aiAskReply')}
+                      </Text>
+                    </View>
+                  ) : null}
+                </ScrollView>
+                <View style={[styles.askInputRow, { borderColor: palette.border }]}>
+                  <TextInput
+                    value={askInput}
+                    onChangeText={setAskInput}
+                    placeholder={t('article.aiAskPlaceholder')}
+                    placeholderTextColor={palette.textFaint}
+                    style={[styles.askInput, { color: palette.text }]}
+                    multiline
+                    onSubmitEditing={sendAsk}
+                    returnKeyType="send"
+                  />
+                  <Pressable
+                    onPress={sendAsk}
+                    disabled={asking || !askInput.trim()}
+                    style={({ pressed }) => [
+                      styles.askSend,
+                      {
+                        backgroundColor: asking || !askInput.trim() ? palette.surfaceAlt : palette.accent,
+                        opacity: pressed ? 0.8 : 1,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="arrow-up" size={16} color={palette.bg} />
+                  </Pressable>
                 </View>
-              ) : (
-                <Text style={[styles.askAnswer, { color: palette.text }]}>
-                  {askResult?.answer || t('article.aiNoReply')}
-                </Text>
-              )}
-            </ScrollView>
-          </View>
-        </View>
+              </>
+            )}
+          </Pressable>
+        </Pressable>
       </Modal>
     </View>
   );
@@ -977,6 +1046,45 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 22,
     paddingBottom: space.sm,
+  },
+  askTurn: {
+    gap: space.sm,
+    marginBottom: space.md,
+  },
+  askTurnQ: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    borderTopLeftRadius: 4,
+  },
+  askTurnQText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  askInputRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: space.sm,
+    marginTop: space.xs,
+  },
+  askInput: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 19,
+    maxHeight: 88,
+    paddingVertical: 6,
+  },
+  askSend: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   keyTitle: {
     fontSize: 11,

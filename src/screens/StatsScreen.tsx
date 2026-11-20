@@ -83,8 +83,9 @@ export function StatsScreen({
     [range]
   );
 
-  // 柱状数据：今日/周/月按天，年度按 12 个月
+  // 柱状数据：年度按 12 月；月度按周聚合（不每天显示，保留整月走势）；今日/周按天
   const bars = useMemo<{ label: string; value: number }[]>(() => {
+    const now = new Date();
     if (tab === 'year') {
       const months = new Array(12).fill(0) as number[];
       for (const s of range) {
@@ -93,15 +94,34 @@ export function StatsScreen({
       }
       return months.map((v, i) => ({ label: `${i + 1}月`, value: v }));
     }
-    const now = new Date();
+    if (tab === 'month') {
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const byKey = new Map(range.map((s) => [s.date, s.openMs]));
+      const buckets: { start: number; end: number }[] = [];
+      for (let s = 1; s <= daysInMonth; s += 7) {
+        buckets.push({ start: s, end: Math.min(s + 6, daysInMonth) });
+      }
+      return buckets.map((b) => {
+        let value = 0;
+        for (let d = b.start; d <= b.end; d++) {
+          value += byKey.get(dateKey(new Date(year, month, d))) ?? 0;
+        }
+        return { label: `${b.start}-${b.end}日`, value };
+      });
+    }
     const days: { label: string; value: number }[] = [];
-    const count = tab === 'today' ? 1 : tab === 'week' ? 7 : new Date().getDate();
+    const count = tab === 'today' ? 1 : 7;
     for (let i = count - 1; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(now.getDate() - i);
       const key = dateKey(d);
       const stat = usageStats.find((s) => s.date === key);
-      days.push({ label: tab === 'today' ? '今日' : `${d.getMonth() + 1}/${d.getDate()}`, value: stat?.openMs ?? 0 });
+      days.push({
+        label: tab === 'today' ? '今日' : `${d.getMonth() + 1}/${d.getDate()}`,
+        value: stat?.openMs ?? 0,
+      });
     }
     return days;
   }, [tab, range, usageStats]);

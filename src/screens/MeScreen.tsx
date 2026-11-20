@@ -6,6 +6,7 @@ import Constants from 'expo-constants';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
+import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
 import { AboutScreen } from './AboutScreen';
@@ -42,7 +43,25 @@ export function MeScreen({
         onScroll={handleTabBarHide}
         scrollEventThrottle={24}
       >
-        <ScreenHeader eyebrow="ME" title={t('tab.me')} subtitle={t('me.subtitle')} />
+        <ScreenHeader
+          eyebrow="ME"
+          title={t('tab.me')}
+          subtitle={t('me.subtitle')}
+          right={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('settings.migrateScan')}
+              {...webTitle(t('settings.migrateScan'))}
+              onPress={() => setMigrateOpen(true)}
+              style={({ pressed }) => [
+                styles.headerIcon,
+                { backgroundColor: palette.surface, borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
+              ]}
+            >
+              <Ionicons name="qr-code-outline" size={17} color={palette.text} />
+            </Pressable>
+          }
+        />
 
         {/* 个人卡片 */}
         <View
@@ -99,25 +118,6 @@ export function MeScreen({
           <View style={[styles.divider, { backgroundColor: palette.border }]} />
           <Pressable
             accessibilityRole="button"
-            onPress={() => setMigrateOpen(true)}
-            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <View style={[styles.rowIcon, { backgroundColor: palette.surfaceAlt }]}>
-              <Ionicons name="qr-code-outline" size={16} color={palette.accent} />
-            </View>
-            <View style={styles.rowMain}>
-              <Text style={[styles.rowTitle, { color: palette.text }]}>
-                {t('settings.migrateScan')}
-              </Text>
-              <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
-                {t('me.migrateDetail')}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
-          </Pressable>
-          <View style={[styles.divider, { backgroundColor: palette.border }]} />
-          <Pressable
-            accessibilityRole="button"
             onPress={() => setAboutOpen(true)}
             style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
           >
@@ -147,6 +147,14 @@ export function MeScreen({
 }
 
 const styles = StyleSheet.create({
+  headerIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   profile: {
     marginHorizontal: space.xl,
     marginTop: space.md,

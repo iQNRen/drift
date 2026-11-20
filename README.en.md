@@ -12,10 +12,7 @@
 
 A cross-platform RSS reader built with **Expo / React Native**. It hands the source-selection power back to you, then uses AI to filter the noise and surface what actually matters. Runs on iOS / Android / Web, with multi-provider AI aggregation, translation, text-to-speech, server-driven UI and one-click automated releases.
 
-[![GitHub Stars](https://img.shields.io/github/stars/iQNRen/drift?style=flat-square&color=ff7847)](https://github.com/iQNRen/drift)
-[![GitHub Forks](https://img.shields.io/github/forks/iQNRen/drift?style=flat-square&color=ff7847)](https://github.com/iQNRen/drift)
 [![License](https://img.shields.io/badge/license-MIT-ff7847?style=flat-square)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/iQNRen/drift?style=flat-square&color=ff7847)](https://github.com/iQNRen/drift/releases)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-ff7847?style=flat-square)](https://github.com/iQNRen/drift/pulls)
 [![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20Web-ff7847?style=flat-square)](https://github.com/iQNRen/drift)
 

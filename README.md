@@ -12,10 +12,7 @@
 
 Drift 是一款基于 **Expo / React Native** 的跨平台 RSS 阅读器：把「信息源选择权」交还给你，再用 AI 帮你从噪音里筛出真正关心的内容。支持 iOS / Android / Web，内置多厂商 AI 聚合、翻译、朗读、服务器驱动 UI 与一键自动化发布。
 
-[![GitHub Stars](https://img.shields.io/github/stars/iQNRen/drift?style=flat-square&color=ff7847)](https://github.com/iQNRen/drift)
-[![GitHub Forks](https://img.shields.io/github/forks/iQNRen/drift?style=flat-square&color=ff7847)](https://github.com/iQNRen/drift)
 [![License](https://img.shields.io/badge/license-MIT-ff7847?style=flat-square)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/iQNRen/drift?style=flat-square&color=ff7847)](https://github.com/iQNRen/drift/releases)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-ff7847?style=flat-square)](https://github.com/iQNRen/drift/pulls)
 [![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20Web-ff7847?style=flat-square)](https://github.com/iQNRen/drift)
 
