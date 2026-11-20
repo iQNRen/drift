@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -71,6 +72,10 @@ export function TimelineScreen({
   const [brokenModalOpen, setBrokenModalOpen] = useState(false);
   const [migrateVisible, setMigrateVisible] = useState(false);
   const [dailyVisible, setDailyVisible] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  // 响应式：窄屏只显示核心图标，其余收进「更多」
+  const { width: winWidth } = useWindowDimensions();
+  const compact = winWidth < 520;
   const listRef = useRef<SectionList<Article>>(null);
   const [showTop, setShowTop] = useState(false);
   const showTopRef = useRef(false);
@@ -288,6 +293,7 @@ export function TimelineScreen({
               subtitle={subtitle}
               right={
                 <View style={styles.headerActions}>
+                  {/* 核心图标：始终显示 */}
                   <IconButton
                     icon="newspaper-outline"
                     label={t('settings.daily')}
@@ -303,13 +309,6 @@ export function TimelineScreen({
                       resetRenderLimit();
                     }}
                   />
-                  {unreadCount > 0 ? (
-                    <IconButton
-                      icon="checkmark-done-outline"
-                      label={t('timeline.markAllReadTitle')}
-                      onPress={confirmMarkAllRead}
-                    />
-                  ) : null}
                   <IconButton
                     icon="star-outline"
                     activeIcon="star"
@@ -325,24 +324,41 @@ export function TimelineScreen({
                     onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
                     active={searchOpen}
                   />
-                  {brokenFeeds.length > 0 ? (
+                  {!compact ? (
+                    <>
+                      {unreadCount > 0 ? (
+                        <IconButton
+                          icon="checkmark-done-outline"
+                          label={t('timeline.markAllReadTitle')}
+                          onPress={confirmMarkAllRead}
+                        />
+                      ) : null}
+                      {brokenFeeds.length > 0 ? (
+                        <IconButton
+                          icon="warning-outline"
+                          activeIcon="warning"
+                          active
+                          badge={brokenFeeds.length}
+                          label={t('timeline.brokenFeedsTitle')}
+                          onPress={() => setBrokenModalOpen(true)}
+                        />
+                      ) : null}
+                      {remoteFeatures?.showAgent !== false ? (
+                        <IconButton icon="sparkles-outline" onPress={onOpenAgent} accent />
+                      ) : null}
+                      <IconButton
+                        icon="qr-code-outline"
+                        label={t('settings.migrateScan')}
+                        onPress={() => setMigrateVisible(true)}
+                      />
+                    </>
+                  ) : (
                     <IconButton
-                      icon="warning-outline"
-                      activeIcon="warning"
-                      active
-                      badge={brokenFeeds.length}
-                      label={t('timeline.brokenFeedsTitle')}
-                      onPress={() => setBrokenModalOpen(true)}
+                      icon="ellipsis-horizontal"
+                      label={t('timeline.moreActions')}
+                      onPress={() => setMoreOpen(true)}
                     />
-                  ) : null}
-                  {remoteFeatures?.showAgent !== false ? (
-                    <IconButton icon="sparkles-outline" onPress={onOpenAgent} accent />
-                  ) : null}
-                  <IconButton
-                    icon="qr-code-outline"
-                    label={t('settings.migrateScan')}
-                    onPress={() => setMigrateVisible(true)}
-                  />
+                  )}
                 </View>
               }
             />
@@ -575,6 +591,112 @@ export function TimelineScreen({
                 )}
               </Pressable>
             ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* 更多操作：窄屏时把次要图标收进这里 */}
+      <Modal
+        visible={moreOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMoreOpen(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setMoreOpen(false)}>
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: palette.surface }]}
+            onPress={() => undefined}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: palette.text }]}>
+                {t('timeline.moreActions')}
+              </Text>
+              <Pressable hitSlop={8} onPress={() => setMoreOpen(false)}>
+                <Ionicons name="close" size={18} color={palette.textMuted} />
+              </Pressable>
+            </View>
+            {(() => {
+              const items: {
+                key: string;
+                icon: keyof typeof Ionicons.glyphMap;
+                activeIcon?: keyof typeof Ionicons.glyphMap;
+                active?: boolean;
+                accent?: boolean;
+                badge?: number;
+                label?: string;
+                onPress: () => void;
+              }[] = [];
+              if (unreadCount > 0)
+                items.push({
+                  key: 'readAll',
+                  icon: 'checkmark-done-outline',
+                  label: t('timeline.markAllReadTitle'),
+                  onPress: confirmMarkAllRead,
+                });
+              if (brokenFeeds.length > 0)
+                items.push({
+                  key: 'broken',
+                  icon: 'warning-outline',
+                  activeIcon: 'warning',
+                  active: true,
+                  badge: brokenFeeds.length,
+                  label: t('timeline.brokenFeedsTitle'),
+                  onPress: () => setBrokenModalOpen(true),
+                });
+              if (remoteFeatures?.showAgent !== false)
+                items.push({
+                  key: 'agent',
+                  icon: 'sparkles-outline',
+                  accent: true,
+                  label: t('agent.title'),
+                  onPress: onOpenAgent,
+                });
+              items.push({
+                key: 'scan',
+                icon: 'qr-code-outline',
+                label: t('settings.migrateScan'),
+                onPress: () => setMigrateVisible(true),
+              });
+              return items.map((it) => (
+                <Pressable
+                  key={it.key}
+                  onPress={() => {
+                    setMoreOpen(false);
+                    it.onPress();
+                  }}
+                  style={({ pressed }) => [
+                    styles.moreItem,
+                    { borderTopColor: palette.border, opacity: pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.moreIconWrap,
+                      { backgroundColor: it.accent ? palette.accentSoft : palette.surfaceAlt },
+                    ]}
+                  >
+                    <Ionicons
+                      name={it.active && it.activeIcon ? it.activeIcon : it.icon}
+                      size={17}
+                      color={it.accent ? palette.accent : palette.text}
+                    />
+                    {typeof it.badge === 'number' && it.badge > 0 ? (
+                      <View style={[styles.moreBadge, { backgroundColor: palette.danger }]}>
+                        <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '700' }}>
+                          {it.badge > 99 ? '99+' : it.badge}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text
+                    style={{ color: palette.text, fontSize: 13.5, fontWeight: '600', flex: 1 }}
+                  >
+                    {it.label}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={15} color={palette.textFaint} />
+                </Pressable>
+              ));
+            })()}
           </Pressable>
         </Pressable>
       </Modal>
@@ -916,6 +1038,31 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
+  },
+  moreItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md - 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  moreIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moreBadge: {
+    position: 'absolute',
+    right: -4,
+    top: -5,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalRetry: {
     height: 44,
