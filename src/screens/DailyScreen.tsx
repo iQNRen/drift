@@ -78,7 +78,7 @@ export function DailyScreen({
           </View>
         </View>
 
-        {activeGroups.length === 0 ? (
+        {feeds.length === 0 ? (
           <View style={{ gap: space.lg }}>
             <Text
               style={{
@@ -97,7 +97,7 @@ export function DailyScreen({
             style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
           >
             <Text style={[styles.sectionTitle, { color: palette.text }]}>
-              {t('daily.articlesTitle')}
+              {activeGroups.length > 0 ? t('daily.articlesTitle') : t('daily.sourcesTitle')}
             </Text>
             {activeGroups.map((g, gi) => (
               <View key={g.feed.id} style={{ gap: 2 }}>
