@@ -248,8 +248,8 @@ export function SettingsScreen({
           </View>
         </View>
         <Divider palette={palette} />
-        {/* 强调色：跟随主题 + 8 个预设色，全局生效 */}
-        <View style={styles.row}>
+        {/* 强调色：标题与色板上下排布，窄屏不会被色板挤压 */}
+        <View style={styles.accentRow}>
           <View style={styles.rowMain}>
             <Text style={[styles.rowTitle, { color: palette.text }]}>
               {t('settings.accentColor')}
@@ -627,23 +627,27 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  accentRow: {
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md + 2,
+    gap: space.md,
+  },
   swatchRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-    marginTop: space.sm,
+    gap: 8,
   },
   swatch: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   swatchDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
