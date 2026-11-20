@@ -24,6 +24,7 @@ import { MediaBlock } from '../components/MediaBlock';
 import { aiAsk, aiSummarize } from '../lib/ai';
 import { fullDate, readingMinutes } from '../lib/format';
 import { useI18n } from '../lib/i18n';
+import { webTitle } from '../lib/webTitle';
 import { extractKeyPoints } from '../lib/summarize';
 import { isMostlyChinese, translateParagraphs, translateToChinese } from '../lib/translate';
 import { startSpeaking, stopSpeaking } from '../lib/tts';
@@ -342,6 +343,7 @@ export function ArticleScreen({
           <Pressable
             onPress={toggleSpeaking}
             accessibilityRole="button"
+            {...webTitle(speaking ? t('article.stopListen') : t('article.listen'))}
             accessibilityLabel={speaking ? t('article.stopListen') : t('article.listen')}
             hitSlop={10}
             style={({ pressed }) => [
@@ -362,6 +364,7 @@ export function ArticleScreen({
           <Pressable
             onPress={toggleTranslation}
             accessibilityRole="button"
+            {...webTitle(translation ? t('article.original') : t('article.translate'))}
             accessibilityLabel={translation ? t('article.original') : t('article.translate')}
             hitSlop={10}
             style={({ pressed }) => [
@@ -385,6 +388,7 @@ export function ArticleScreen({
           </Pressable>
           <Pressable
             onPress={shareArticle}
+            {...webTitle(t('article.share'))}
             hitSlop={10}
             style={({ pressed }) => [
               styles.roundButton,
@@ -399,6 +403,7 @@ export function ArticleScreen({
           </Pressable>
           <Pressable
             onPress={() => toggleStar(article.id)}
+            {...webTitle(article.starred ? t('article.unstarred') : t('article.starred'))}
             hitSlop={10}
             style={({ pressed }) => [
               styles.roundButton,

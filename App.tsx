@@ -48,6 +48,7 @@ function Root() {
     autoHideTabBar,
     showToast,
     applyRemoteConfig,
+    maybeGenerateDaily,
   } = useStore();
   const [tab, setTab] = useState<TabKey>('timeline');
   const [articleId, setArticleId] = useState<string | null>(null);
@@ -134,6 +135,20 @@ function Root() {
     const timer = setTimeout(runAutoSync, 1600);
     return () => clearTimeout(timer);
   }, [ready, runAutoSync]);
+
+  // 启动补生成今日日报（app 打开时，若今天未生成且当天有新文章）
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(async () => {
+      try {
+        const report = await maybeGenerateDaily();
+        if (report) showToast(`今日日报已生成：${report.title}`);
+      } catch {
+        // 生成失败静默，用户可在「日报」页手动生成
+      }
+    }, 2600);
+    return () => clearTimeout(timer);
+  }, [ready, maybeGenerateDaily, showToast]);
 
   // 启动：加载监控配置 + 恢复队列 + 安装崩溃处理器 + 首屏埋点
   useEffect(() => {

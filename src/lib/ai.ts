@@ -130,6 +130,18 @@ ${contextSummary}`,
   ]);
 }
 
+/** 每日日报：基于各订阅源当天更新的汇总，AI 生成今日速览 */
+export async function aiDailyReport(context: string): Promise<string> {
+  return callAI([
+    {
+      role: 'system',
+      content:
+        '你是 Drift 的每日简报编辑。用简洁的中文输出今日 RSS 速览：第一句一句话总览（新增篇数/源数），然后按订阅源依次列出今日要点，每个源最多 3 条，用「- 」开头。控制在 300 字内，不要 Markdown 标题，不要星号。',
+    },
+    { role: 'user', content: context },
+  ]);
+}
+
 /** 测试一个第三方 OpenAI 兼容端点是否可用（设置页用），返回模型回复 */
 export async function testAi(config: AiConfig): Promise<string> {
   const controller = new AbortController();

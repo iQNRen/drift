@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n, type I18nKey } from '../lib/i18n';
+import { webTitle } from '../lib/webTitle';
 import { useStore } from '../store';
 
 export type TabKey = 'timeline' | 'feeds' | 'saved' | 'settings';
@@ -169,6 +170,7 @@ export function TabBar({
               <Pressable
                 key={tab.key}
                 accessibilityRole="tab"
+                {...webTitle(t(tab.labelKey))}
                 accessibilityLabel={
                   badge > 0 && !isActive
                     ? `${t(tab.labelKey)}（${badge > 99 ? '99+' : badge}）`

@@ -42,6 +42,7 @@
     },
     "owner": "qnrs",
     "plugins": [
+      "expo-camera",
       [
         "expo-build-properties",
         {

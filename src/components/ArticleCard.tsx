@@ -5,6 +5,7 @@ import type { Article, Feed } from '../types';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
 import { relativeTime } from '../lib/format';
+import { applyTitleRewrite } from '../lib/plugins';
 import { useI18n } from '../lib/i18n';
 import { FeedAvatar } from './FeedAvatar';
 
@@ -19,10 +20,11 @@ export function ArticleCard({
   onPress: () => void;
   onToggleStar?: () => void;
 }) {
-  const { palette, categories } = useStore();
+  const { palette, categories, plugins } = useStore();
   const { t } = useI18n();
   const [imgFailed, setImgFailed] = useState(false);
   const showCover = Boolean(article.cover) && !imgFailed;
+  const title = applyTitleRewrite(article.title, plugins);
   const catName = feed?.categoryId
     ? categories.find((c) => c.id === feed.categoryId)?.name
     : undefined;
@@ -70,7 +72,7 @@ export function ArticleCard({
           numberOfLines={2}
           style={[styles.title, { color: article.read ? palette.textMuted : palette.text }]}
         >
-          {article.title}
+          {title}
         </Text>
 
         {article.summary ? (

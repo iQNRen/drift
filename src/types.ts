@@ -43,6 +43,46 @@ export type Note = {
   createdAt: number;
 };
 
+/** AI 每日日报：按天聚合各订阅源当天更新的速览 */
+export type DailyReport = {
+  id: string;
+  /** YYYY-MM-DD，按本地时区 */
+  date: string;
+  generatedAt: number;
+  title: string;
+  content: string;
+  feedCount: number;
+  articleCount: number;
+  /** 非 AI 生成时的说明（如回退标题列表） */
+  note?: string;
+};
+
+/** 应用内通知类型（纯本地汇总，可生成文本分享到微信/飞书/Telegram） */
+export type AppNotificationKind = 'new_articles' | 'daily' | 'system';
+
+export type AppNotification = {
+  id: string;
+  kind: AppNotificationKind;
+  title: string;
+  body: string;
+  /** 关联文章（点击跳转） */
+  link?: string;
+  createdAt: number;
+  read: boolean;
+};
+
+/** 配置化插件类型：用户通过 JSON 规则扩展展示行为（非任意代码，RN 无法热加载） */
+export type PluginKind = 'title_rewrite' | 'hide_keyword';
+
+export type Plugin = {
+  id: string;
+  name: string;
+  desc: string;
+  kind: PluginKind;
+  enabled: boolean;
+  config: { from: string; to: string };
+};
+
 /** 第三方 OpenAI 兼容 AI 服务配置（留空则用内置免费服务） */
 export type AiConfig = {
   /** OpenAI 兼容接口地址，如 https://api.openai.com/v1/chat/completions */
@@ -70,6 +110,12 @@ export type AppState = {
   aiConfig?: AiConfig;
   /** 是否已播种过默认分类（文章/视频/音频/社交），只播种一次，避免覆盖用户自己的整理 */
   categoriesSeeded?: boolean;
+  /** AI 每日日报（最多保留最近 30 天） */
+  dailyReports?: DailyReport[];
+  /** 应用内通知中心（最多保留最近 100 条） */
+  notifications?: AppNotification[];
+  /** 配置化插件 */
+  plugins?: Plugin[];
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';

@@ -210,8 +210,9 @@ export function TimelineScreen({
           }
         : {
             glyph: '◌',
-            title: t('timeline.emptyTitle'),
-            description: t('timeline.emptyDesc'),
+            title: feeds.length === 0 ? t('timeline.emptyFeedsTitle') : t('timeline.emptyTitle'),
+            description:
+              feeds.length === 0 ? t('timeline.emptyFeedsDesc') : t('timeline.emptyDesc'),
           };
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {

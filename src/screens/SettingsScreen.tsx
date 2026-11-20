@@ -19,6 +19,12 @@ import { MonitoringModal } from '../components/MonitoringModal';
 import { RemoteConfigModal } from '../components/RemoteConfigModal';
 import { AboutScreen } from './AboutScreen';
 import { AiSettingsScreen } from './AiSettingsScreen';
+import { MigrateScreen } from './MigrateScreen';
+import { FeedbackScreen } from './FeedbackScreen';
+import { DailyScreen } from './DailyScreen';
+import { NotificationsScreen } from './NotificationsScreen';
+import { PluginsScreen } from './PluginsScreen';
+import { AgentBridgeScreen } from './AgentBridgeScreen';
 import { useI18n, type I18nKey, type Locale } from '../lib/i18n';
 import { buildOpml } from '../lib/opml';
 import { applyUpdate, checkForUpdate } from '../lib/updates';
@@ -71,6 +77,12 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
   const insets = useSafeAreaInsets();
   const [opmlVisible, setOpmlVisible] = useState(false);
   const [webdavVisible, setWebdavVisible] = useState(false);
+  const [migrateVisible, setMigrateVisible] = useState(false);
+  const [feedbackVisible, setFeedbackVisible] = useState(false);
+  const [dailyVisible, setDailyVisible] = useState(false);
+  const [notifyVisible, setNotifyVisible] = useState(false);
+  const [pluginsVisible, setPluginsVisible] = useState(false);
+  const [agentBridgeVisible, setAgentBridgeVisible] = useState(false);
   const [aiVisible, setAiVisible] = useState(false);
   const [monitoringVisible, setMonitoringVisible] = useState(false);
   const [remoteVisible, setRemoteVisible] = useState(false);
@@ -311,6 +323,34 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
           }
           onPress={() => setAiVisible(true)}
         />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
+          title={t('settings.daily')}
+          detail={t('settings.dailyDetail')}
+          onPress={() => setDailyVisible(true)}
+        />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
+          title={t('settings.notify')}
+          detail={t('settings.notifyDetail')}
+          onPress={() => setNotifyVisible(true)}
+        />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
+          title={t('settings.plugins')}
+          detail={t('settings.pluginsDetail')}
+          onPress={() => setPluginsVisible(true)}
+        />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
+          title={t('settings.agentBridge')}
+          detail={t('settings.agentBridgeDetail')}
+          onPress={() => setAgentBridgeVisible(true)}
+        />
       </View>
 
       <Text style={[styles.groupLabel, { color: palette.textMuted }]}>
@@ -365,6 +405,20 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
         <Divider palette={palette} />
         <Row
           palette={palette}
+          title={t('settings.migrateScan')}
+          detail={t('settings.migrateScanDetail')}
+          onPress={() => setMigrateVisible(true)}
+        />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
+          title={t('settings.feedback')}
+          detail={t('settings.feedbackDetail')}
+          onPress={() => setFeedbackVisible(true)}
+        />
+        <Divider palette={palette} />
+        <Row
+          palette={palette}
           title={t('settings.updateCheck')}
           detail={`${t('settings.updateVersion')} ${appVersion}`}
           onPress={runUpdateCheck}
@@ -408,6 +462,18 @@ export function SettingsScreen({ onAddFeed }: { onAddFeed: () => void }) {
 
       <OpmlModal visible={opmlVisible} onClose={() => setOpmlVisible(false)} />
       <WebDavModal visible={webdavVisible} onClose={() => setWebdavVisible(false)} />
+      {migrateVisible ? <MigrateScreen visible onClose={() => setMigrateVisible(false)} /> : null}
+      {feedbackVisible ? <FeedbackScreen visible onClose={() => setFeedbackVisible(false)} /> : null}
+      {dailyVisible ? <DailyScreen visible onClose={() => setDailyVisible(false)} /> : null}
+      {notifyVisible ? (
+        <NotificationsScreen visible onClose={() => setNotifyVisible(false)} />
+      ) : null}
+      {pluginsVisible ? (
+        <PluginsScreen visible onClose={() => setPluginsVisible(false)} />
+      ) : null}
+      {agentBridgeVisible ? (
+        <AgentBridgeScreen visible onClose={() => setAgentBridgeVisible(false)} />
+      ) : null}
       <MonitoringModal visible={monitoringVisible} onClose={() => setMonitoringVisible(false)} />
       <RemoteConfigModal visible={remoteVisible} onClose={() => setRemoteVisible(false)} />
       <AboutScreen visible={aboutVisible} onClose={() => setAboutVisible(false)} />

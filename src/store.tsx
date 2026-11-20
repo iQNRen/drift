@@ -8,16 +8,19 @@ import React, {
   useState,
 } from 'react';
 import { useColorScheme } from 'react-native';
-import { DEFAULT_CATEGORIES, seedArticles, seedFeeds } from './data/seed';
+import { DEFAULT_CATEGORIES } from './data/seed';
 import { configureAI } from './lib/ai';
+import { collectTodayGroups, generateDaily, todayKey } from './lib/daily';
+import { makeNotification } from './lib/notify';
 import { t } from './lib/i18n';
 import { fetchFeed, hostOf, normalizeFeedUrl } from './lib/rss';
 import { parseOpml } from './lib/opml';
 import { loadState, saveState } from './lib/storage';
+import type { MigratePayload } from './lib/migrate';
 import type { BackupPayload } from './lib/webdav-core';
 import type { RemoteConfig } from './lib/remoteConfig';
 import { darkPalette, FEED_COLORS, lightPalette, type Palette, type ThemeMode } from './theme';
-import type { AiConfig, AppState, Article, Category, Feed, Note, ReaderFont } from './types';
+import type { AiConfig, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, Plugin, ReaderFont } from './types';
 
 const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
 
@@ -31,6 +34,9 @@ type StoreValue = {
   articles: Article[];
   categories: Category[];
   notes: Note[];
+  dailyReports: DailyReport[];
+  notifications: AppNotification[];
+  plugins: Plugin[];
   autoHideTabBar: boolean;
   aiSummary: boolean;
   aiConfig: AiConfig;
@@ -47,6 +53,7 @@ type StoreValue = {
   addFeed: (url: string, categoryId?: string | null) => Promise<void>;
   importOpml: (xml: string) => { added: number; skipped: number };
   applyBackup: (payload: BackupPayload) => void;
+  applyMigrate: (payload: MigratePayload) => void;
   getSnapshot: () => BackupPayload;
   removeFeed: (id: string) => void;
   addCategory: (name: string, icon?: string) => string;
@@ -64,6 +71,14 @@ type StoreValue = {
   markAllRead: () => void;
   setThemeMode: (mode: ThemeMode) => void;
   setReaderFont: (font: ReaderFont) => void;
+  generateDailyNow: () => Promise<DailyReport | null>;
+  maybeGenerateDaily: () => Promise<DailyReport | null>;
+  pushNotification: (n: AppNotification) => void;
+  markNotificationsRead: () => void;
+  clearNotifications: () => void;
+  addPlugin: (p: Omit<Plugin, 'id'>) => void;
+  removePlugin: (id: string) => void;
+  togglePlugin: (id: string) => void;
   showToast: (message: string) => void;
   resetLocal: () => Promise<void>;
 };
@@ -72,8 +87,9 @@ const StoreContext = createContext<StoreValue | null>(null);
 
 function initialState(): AppState {
   return {
-    feeds: seedFeeds,
-    articles: [...seedArticles].sort((a, b) => b.publishedAt - a.publishedAt),
+    // 新装 / 重置后无预置数据：订阅与文章由用户导入（OPML / WebDAV / 扫一扫）或自行添加
+    feeds: [],
+    articles: [],
     deletedFeedUrls: [],
     themeMode: 'system',
     readerFont: 'normal',
@@ -131,6 +147,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           deletedFeedUrls: stored.deletedFeedUrls ?? [],
           categories: needsSeed ? [...DEFAULT_CATEGORIES] : (stored.categories ?? []),
           notes: stored.notes ?? [],
+          dailyReports: stored.dailyReports ?? [],
+          notifications: stored.notifications ?? [],
+          plugins: stored.plugins ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
           aiConfig: stored.aiConfig ?? EMPTY_AI,
@@ -260,6 +279,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         feeds,
         articles: [...incoming, ...prev.articles].sort((a, b) => b.publishedAt - a.publishedAt),
         lastRefreshAt: now,
+        notifications:
+          incoming.length > 0
+            ? [
+                makeNotification(
+                  'new_articles',
+                  `${incoming.length} 篇新文章`,
+                  incoming
+                    .slice(0, 3)
+                    .map((a) => `· ${a.title}`)
+                    .join('\n') + (incoming.length > 3 ? `\n…` : ''),
+                  incoming[0].link
+                ),
+                ...(prev.notifications ?? []),
+              ].slice(0, 100)
+            : prev.notifications,
       };
     });
 
@@ -480,8 +514,149 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const getSnapshot = useCallback((): BackupPayload => {
+  // 扫一扫迁移：合并导入的订阅与偏好，保留当前文章（文章由各源重新抓取），
+  // 分类按名称匹配，避免源设备的 categoryId 在新设备失效
+  const applyMigrate = useCallback((payload: MigratePayload) => {
+    if (!payload || !Array.isArray(payload.feeds)) return;
+    setState((prev) => {
+      const srcCatById = new Map(
+        (payload.categories ?? []).map((c) => [c.id, c])
+      );
+      const categories = [...(prev.categories ?? [])];
+      const catIds = new Set(categories.map((c) => c.id));
+      for (const c of payload.categories ?? []) {
+        if (c && typeof c.id === 'string' && !catIds.has(c.id)) {
+          categories.push(c);
+          catIds.add(c.id);
+        }
+      }
+      const dstCatByName = new Map(
+        categories.map((c) => [c.name.toLowerCase(), c.id])
+      );
+
+      const known = new Set(prev.feeds.map((f) => feedUrlKey(f.url)));
+      const newFeeds: Feed[] = [];
+      payload.feeds.forEach((mf) => {
+        if (!mf || typeof mf.url !== 'string' || !/^https?:\/\/.+/i.test(mf.url)) return;
+        const key = feedUrlKey(mf.url);
+        if (known.has(key)) return;
+        known.add(key);
+        // 分类映射：源设备 categoryId → 源分类名 → 本设备同名分类 id
+        let catId: string | null = null;
+        if (mf.categoryId) {
+          const srcCat = srcCatById.get(mf.categoryId);
+          if (srcCat) catId = dstCatByName.get(srcCat.name.toLowerCase()) ?? null;
+        }
+        newFeeds.push({
+          id: `feed-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          title: (mf.title && mf.title !== mf.url ? mf.title : hostOf(mf.url)) || mf.url,
+          url: mf.url,
+          siteUrl: mf.siteUrl || mf.url,
+          description: mf.description || hostOf(mf.url),
+          color: FEED_COLORS[(prev.feeds.length + newFeeds.length) % FEED_COLORS.length],
+          addedAt: Date.now(),
+          lastFetchedAt: null,
+          error: null,
+          categoryId: catId,
+        });
+      });
+
+      const newKeys = new Set(newFeeds.map((f) => feedUrlKey(f.url)));
+      return {
+        ...prev,
+        feeds: [...prev.feeds, ...newFeeds],
+        categories,
+        themeMode: payload.themeMode ?? prev.themeMode,
+        readerFont: payload.readerFont ?? prev.readerFont,
+        autoHideTabBar: payload.autoHideTabBar ?? prev.autoHideTabBar ?? true,
+        aiSummary: payload.aiSummary ?? prev.aiSummary ?? false,
+        aiConfig: payload.aiConfig ?? prev.aiConfig ?? EMPTY_AI,
+        deletedFeedUrls: prev.deletedFeedUrls.filter((u) => !newKeys.has(feedUrlKey(u))),
+      };
+    });
+  }, []);
+
+  // 生成今日日报：聚合当天新文章 → AI 生成（失败回退本地），按日期去重，最多留 30 天
+  const generateDailyNow = useCallback(async (): Promise<DailyReport | null> => {
     const current = stateRef.current;
+    const report = await generateDaily(current.articles, current.feeds);
+    if (report.articleCount === 0) return null;
+    setState((prev) => {
+      const others = (prev.dailyReports ?? []).filter((r) => r.date !== report.date);
+      return {
+        ...prev,
+        dailyReports: [report, ...others].slice(0, 30),
+        notifications: [
+          makeNotification(
+            'daily',
+            report.title,
+            report.content.slice(0, 160),
+            report.id
+          ),
+          ...(prev.notifications ?? []),
+        ].slice(0, 100),
+      };
+    });
+    return report;
+  }, []);
+
+  // 启动补生成：今天还没有日报、且今天有新文章时自动生成（app 打开时触发，无后台任务）
+  const maybeGenerateDaily = useCallback(async (): Promise<DailyReport | null> => {
+    const current = stateRef.current;
+    const today = todayKey();
+    const hasToday = (current.dailyReports ?? []).some((r) => r.date === today);
+    if (hasToday) return null;
+    if (collectTodayGroups(current.articles, current.feeds).length === 0) return null;
+    return generateDailyNow();
+  }, [generateDailyNow]);
+
+  // 手动推送一条通知（去重同 id，保留最近 100 条）
+  const pushNotification = useCallback((n: AppNotification) => {
+    if (!n || typeof n.id !== 'string') return;
+    setState((prev) => ({
+      ...prev,
+      notifications: [n, ...(prev.notifications ?? []).filter((x) => x.id !== n.id)].slice(0, 100),
+    }));
+  }, []);
+
+  const markNotificationsRead = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      notifications: (prev.notifications ?? []).map((n) =>
+        n.read ? n : { ...n, read: true }
+      ),
+    }));
+  }, []);
+
+  const clearNotifications = useCallback(() => {
+    setState((prev) => ({ ...prev, notifications: [] }));
+  }, []);
+
+  const addPlugin = useCallback((p: Omit<Plugin, 'id'>) => {
+    const plugin: Plugin = {
+      ...p,
+      id: `plugin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setState((prev) => ({ ...prev, plugins: [...(prev.plugins ?? []), plugin] }));
+  }, []);
+
+  const removePlugin = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      plugins: (prev.plugins ?? []).filter((p) => p.id !== id),
+    }));
+  }, []);
+
+  const togglePlugin = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      plugins: (prev.plugins ?? []).map((p) =>
+        p.id === id ? { ...p, enabled: !p.enabled } : p
+      ),
+    }));
+  }, []);
+
+  const getSnapshot = useCallback((): BackupPayload => {    const current = stateRef.current;
     return {
       version: 1,
       app: 'drift',
@@ -580,6 +755,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       articles: state.articles,
       categories: state.categories ?? [],
       notes: state.notes ?? [],
+      dailyReports: state.dailyReports ?? [],
+      notifications: state.notifications ?? [],
+      plugins: state.plugins ?? [],
       autoHideTabBar: state.autoHideTabBar ?? true,
       aiSummary: state.aiSummary ?? false,
       aiConfig: state.aiConfig ?? EMPTY_AI,
@@ -596,6 +774,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addFeed,
       importOpml,
       applyBackup,
+      applyMigrate,
       getSnapshot,
       removeFeed,
       addCategory,
@@ -613,6 +792,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       markAllRead,
       setThemeMode,
       setReaderFont,
+      generateDailyNow,
+      maybeGenerateDaily,
+      pushNotification,
+      markNotificationsRead,
+      clearNotifications,
+      addPlugin,
+      removePlugin,
+      togglePlugin,
       showToast,
       resetLocal,
     }),
@@ -622,6 +809,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.articles,
       state.categories,
       state.notes,
+      state.dailyReports,
+      state.notifications,
+      state.plugins,
       state.autoHideTabBar,
       state.aiSummary,
       state.aiConfig,
@@ -643,6 +833,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addFeed,
       importOpml,
       applyBackup,
+      applyMigrate,
       getSnapshot,
       removeFeed,
       addCategory,
@@ -655,6 +846,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       markAllRead,
       setThemeMode,
       setReaderFont,
+      generateDailyNow,
+      maybeGenerateDaily,
+      pushNotification,
+      markNotificationsRead,
+      clearNotifications,
+      addPlugin,
+      removePlugin,
+      togglePlugin,
       showToast,
       resetLocal,
     ]
