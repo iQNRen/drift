@@ -345,7 +345,7 @@ export function SettingsScreen({
                   key={key}
                   style={[styles.keycap, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
                 >
-                  <Text style={{ color: palette.textMuted, fontSize: 11, fontWeight: '700' }}>
+                  <Text style={{ color: palette.textMuted, fontSize: 12, fontWeight: '700' }}>
                     {key}
                   </Text>
                 </View>
@@ -644,17 +644,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.md,
-    paddingVertical: 7,
+    paddingHorizontal: space.lg,
+    paddingVertical: 11,
   },
   keycapRow: {
     flexDirection: 'row',
-    gap: 4,
+    gap: 5,
   },
   keycap: {
-    minWidth: 24,
-    height: 24,
-    paddingHorizontal: 6,
-    borderRadius: 6,
+    minWidth: 28,
+    height: 26,
+    paddingHorizontal: 8,
+    borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
