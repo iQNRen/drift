@@ -34,6 +34,8 @@ function formatShort(ms: number): string {
 }
 
 const BAR_TRACK_HEIGHT = 96;
+const HEAT_CELL = 15;
+const HEAT_GAP = 3;
 
 export function StatsScreen({
   visible,
@@ -309,23 +311,33 @@ export function StatsScreen({
   }, [usageStats, rangeMs, total]);
 
   // ===== 活跃热力：最近 5 周（列=周，格=天，深浅=当天时长）=====
+  // 活跃热力：最近一年（53 列 × 7 行），GitHub contributions 风格
   const heatmap = useMemo(() => {
     const byKey = new Map(usageStats.map((st) => [st.date, st.openMs]));
-    const cols: { key: string; day: number; ms: number; month: number }[][] = [];
     const end = new Date();
-    for (let w = 4; w >= 0; w--) {
-      const col: { key: string; day: number; ms: number; month: number }[] = [];
-      for (let dIdx = 6; dIdx >= 0; dIdx--) {
-        const d = new Date(end);
-        d.setDate(end.getDate() - (w * 7 + dIdx));
-        const key = dateKey(d);
-        col.push({ key, day: d.getDate(), ms: byKey.get(key) ?? 0, month: d.getMonth() + 1 });
+    const start = new Date(end);
+    start.setDate(end.getDate() - 52 * 7 + 1);
+    const cols: { key: string; ms: number; future: boolean }[][] = [];
+    const monthLabels: { col: number; label: string }[] = [];
+    let cursor = new Date(start);
+    let lastMonth = -1;
+    for (let c = 0; c < 53; c++) {
+      const col: { key: string; ms: number; future: boolean }[] = [];
+      for (let r = 0; r < 7; r++) {
+        const key = dateKey(cursor);
+        const future = cursor.getTime() > end.getTime();
+        col.push({ key, ms: future ? 0 : (byKey.get(key) ?? 0), future });
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      const monthNow = new Date(cursor.getTime() - 86400000).getMonth() + 1;
+      if (monthNow !== lastMonth) {
+        monthLabels.push({ col: c, label: `${monthNow}月` });
+        lastMonth = monthNow;
       }
       cols.push(col);
     }
-    return cols;
+    return { cols, monthLabels };
   }, [usageStats]);
-  const heatMax = Math.max(...heatmap.flat().map((c) => c.ms), 1);
   const avgMinutesPerArticle = total.readCount > 0 ? Math.round(total.openMs / 60_000 / total.readCount) : 0;
 
   // 柱体生长动画：切换维度或首次打开时从 0 长到目标高度
@@ -963,28 +975,57 @@ export function StatsScreen({
               <Text style={{ color: palette.textFaint, fontSize: 10 }}>{t('stats.heatHigh')}</Text>
             </View>
           </View>
-          <View style={styles.heatGrid}>
-            {heatmap.map((col, ci) => (
-              <View key={ci} style={styles.heatCol}>
-                {col.map((cell) => {
-                  const intensity = cell.ms > 0 ? 0.3 + 0.7 * Math.min(cell.ms / (60 * 60_000), 1) : 0;
-                  return (
-                    <View
-                      key={cell.key}
-                      style={[
-                        styles.heatCell,
-                        {
-                          backgroundColor:
-                            cell.ms > 0 ? palette.accent : palette.surfaceAlt,
-                          opacity: cell.ms > 0 ? intensity : 1,
-                        },
-                      ]}
-                    />
-                  );
-                })}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 2 }}
+          >
+            <View>
+              <View style={styles.heatMonths}>
+                {heatmap.monthLabels.map((m) => (
+                  <Text
+                    key={`${m.col}-${m.label}`}
+                    style={[styles.heatMonth, { left: m.col * (HEAT_CELL + HEAT_GAP) }]}
+                  >
+                    {m.label}
+                  </Text>
+                ))}
               </View>
-            ))}
-          </View>
+              <View style={styles.heatGrid}>
+                {heatmap.cols.map((col, ci) => (
+                  <View key={ci} style={styles.heatCol}>
+                    {col.map((cell) => {
+                      const level = cell.ms <= 0 ? 0 : cell.ms < 15 * 60_000 ? 1 : cell.ms < 45 * 60_000 ? 2 : 3;
+                      const opacity = [0, 0.28, 0.55, 0.8][level];
+                      return (
+                        <View
+                          key={cell.key}
+                          style={[
+                            styles.heatCell,
+                            cell.future
+                              ? styles.heatCellFuture
+                              : {
+                                  backgroundColor: level > 0 ? palette.accent : palette.surfaceAlt,
+                                  opacity: level > 0 ? opacity : 1,
+                                },
+                          ]}
+                        />
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+            </View>
+          </ScrollView>
+          <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>
+            {t('stats.heatSummary', {
+              days: heatmap.cols.flat().filter((c) => !c.future && c.ms > 0).length,
+              streak: persona.streak,
+              duration: formatDuration(
+                usageStats.reduce((acc, st) => acc + st.openMs, 0)
+              ),
+            })}
+          </Text>
         </View>
         </StatReveal>
 
@@ -1298,16 +1339,29 @@ const styles = StyleSheet.create({
   },
   heatGrid: {
     flexDirection: 'row',
-    gap: 3,
-    marginTop: 4,
+    gap: HEAT_GAP,
+  },
+  heatMonths: {
+    position: 'relative',
+    height: 14,
+    marginBottom: 2,
+  },
+  heatMonth: {
+    position: 'absolute',
+    fontSize: 9.5,
   },
   heatCol: {
     gap: 3,
   },
   heatCell: {
-    width: 18,
-    height: 18,
+    width: HEAT_CELL,
+    height: HEAT_CELL,
     borderRadius: 4,
+  },
+  heatCellFuture: {
+    width: HEAT_CELL,
+    height: HEAT_CELL,
+    opacity: 0,
   },
   personaTags: {
     flexDirection: 'row',
