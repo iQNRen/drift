@@ -56,6 +56,19 @@ export function StatsScreen({
     return { y: d.getFullYear(), m: d.getMonth() };
   });
 
+  // 页面入场动画：内容按卡片依次淡入上移
+  const [intro] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!visible) return;
+    intro.setValue(0);
+    Animated.timing(intro, {
+      toValue: 1,
+      duration: 680,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [visible, tab, intro]);
+
   const today = useMemo(() => dateKey(new Date()), []);
 
   // 所选时间范围的毫秒区间：画像、来源、分类偏好全部跟随这个范围计算
@@ -496,40 +509,38 @@ export function StatsScreen({
         ) : null}
 
         {/* 汇总卡片 */}
+        <StatReveal index={1} intro={intro}>
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          <View style={styles.statGrid}>
-            <View style={styles.statCell}>
-              <Text style={[styles.statValue, { color: palette.text }]}>
-                {formatDuration(total.openMs)}
-              </Text>
-              <Text style={[styles.statLabel, { color: palette.textMuted }]}>
-                {t('stats.duration')}
-              </Text>
-            </View>
-            <View style={styles.statCell}>
-              <Text style={[styles.statValue, { color: palette.text }]}>{total.readCount}</Text>
-              <Text style={[styles.statLabel, { color: palette.textMuted }]}>
-                {t('stats.read')}
-              </Text>
-            </View>
-            <View style={styles.statCell}>
-              <Text style={[styles.statValue, { color: palette.text }]}>
-                {total.refreshCount}
-              </Text>
-              <Text style={[styles.statLabel, { color: palette.textMuted }]}>
-                {t('stats.refresh')}
-              </Text>
-            </View>
-            <View style={styles.statCell}>
-              <Text style={[styles.statValue, { color: palette.text }]}>{activeDays}</Text>
-              <Text style={[styles.statLabel, { color: palette.textMuted }]}>
-                {t('stats.activeDays')}
-              </Text>
-            </View>
+          <Text style={[styles.heroValue, { color: palette.text }]}>
+            {formatDuration(total.openMs)}
+          </Text>
+          <Text style={[styles.heroLabel, { color: palette.textMuted }]}>
+            {t('stats.duration')}
+          </Text>
+          <View style={[styles.heroRow, { borderTopColor: palette.border }]}>
+            {[
+              { value: `${total.readCount}`, label: t('stats.read') },
+              { value: `${total.refreshCount}`, label: t('stats.refresh') },
+              { value: `${activeDays}`, label: t('stats.activeDays') },
+            ].map((cell, i) => (
+              <React.Fragment key={cell.label}>
+                {i > 0 ? (
+                  <View style={[styles.heroDivider, { backgroundColor: palette.border }]} />
+                ) : null}
+                <View style={styles.heroCell}>
+                  <Text style={{ color: palette.text, fontSize: 17, fontWeight: '800' }}>
+                    {cell.value}
+                  </Text>
+                  <Text style={{ color: palette.textMuted, fontSize: 11 }}>{cell.label}</Text>
+                </View>
+              </React.Fragment>
+            ))}
           </View>
         </View>
+        </StatReveal>
 
         {/* 时长柱状图 */}
+        <StatReveal index={2} intro={intro}>
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.chartTitle')}</Text>
           <View style={styles.chart}>
@@ -576,8 +587,10 @@ export function StatsScreen({
             })}
           </View>
         </View>
+        </StatReveal>
 
         {/* 阅读篇数柱状图 */}
+        <StatReveal index={3} intro={intro}>
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.readChartTitle')}</Text>
           <View style={styles.chart}>
@@ -624,8 +637,10 @@ export function StatsScreen({
             })}
           </View>
         </View>
+        </StatReveal>
 
         {/* 与上一周期对比 */}
+        <StatReveal index={4} intro={intro}>
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.compareTitle')}</Text>
           {[
@@ -680,8 +695,10 @@ export function StatsScreen({
             </View>
           ))}
         </View>
+        </StatReveal>
 
         {/* 总结 */}
+        <StatReveal index={5} intro={intro}>
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.summary')}</Text>
           <Text style={{ color: palette.text, fontSize: 13, lineHeight: 21 }}>
@@ -693,8 +710,10 @@ export function StatsScreen({
             })}
           </Text>
         </View>
+        </StatReveal>
 
         {/* 阅读画像：跟随所选范围的轻量行为分析，读得越多越准 */}
+        <StatReveal index={6} intro={intro}>
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.profile')}</Text>
           <Text style={{ color: palette.textMuted, fontSize: 11.5, lineHeight: 17 }}>
@@ -924,8 +943,10 @@ export function StatsScreen({
             </>
           )}
         </View>
+        </StatReveal>
 
         {/* 活跃热力：最近 5 周，GitHub contributions 风格 */}
+        <StatReveal index={7} intro={intro}>
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <View style={styles.overviewRow}>
             <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.heatmapTitle')}</Text>
@@ -965,6 +986,7 @@ export function StatsScreen({
             ))}
           </View>
         </View>
+        </StatReveal>
 
         {usageStats.length === 0 ? (
           <Text style={{ color: palette.textMuted, fontSize: 12.5, lineHeight: 18, textAlign: 'center' }}>
@@ -1113,22 +1135,30 @@ const styles = StyleSheet.create({
     padding: space.lg,
     gap: space.sm,
   },
-  statGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  heroValue: {
+    fontSize: 34,
+    fontWeight: '900',
+    letterSpacing: -1.2,
   },
-  statCell: {
-    width: '50%',
-    paddingVertical: space.sm,
+  heroLabel: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: space.md,
+    paddingTop: space.md,
+  },
+  heroCell: {
+    flex: 1,
+    alignItems: 'center',
     gap: 2,
   },
-  statValue: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  statLabel: {
-    fontSize: 11.5,
+  heroDivider: {
+    width: StyleSheet.hairlineWidth,
+    alignSelf: 'stretch',
   },
   overviewRow: {
     flexDirection: 'row',
@@ -1391,3 +1421,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+
+
+/** 卡片入场容器：按 index 依次淡入上移（配合 intro 0→1） */
+function StatReveal({
+  index,
+  intro,
+  children,
+}: {
+  index: number;
+  intro: Animated.Value;
+  children: React.ReactNode;
+}) {
+  const start = Math.min(index * 0.09, 0.72);
+  const end = Math.min(start + 0.28, 1);
+  const opacity = intro.interpolate({
+    inputRange: [start, end],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+  const translateY = intro.interpolate({
+    inputRange: [start, end],
+    outputRange: [22, 0],
+    extrapolate: 'clamp',
+  });
+  return (
+    <Animated.View style={[{ opacity, transform: [{ translateY }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
