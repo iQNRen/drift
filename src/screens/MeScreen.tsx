@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { Tip } from '../components/Tip';
 import { useI18n } from '../lib/i18n';
 import { computePersona, computeStreak } from '../lib/persona';
 import { useTabBarHide } from '../lib/useTabBarHide';
@@ -13,6 +14,7 @@ import { AboutScreen } from './AboutScreen';
 import { FeedbackScreen } from './FeedbackScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
+import { MigrateScreen } from './MigrateScreen';
 import { TrashScreen } from './TrashScreen';
 
 export function MeScreen({
@@ -26,6 +28,7 @@ export function MeScreen({
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [migrateOpen, setMigrateOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -107,6 +110,21 @@ export function MeScreen({
           eyebrow="ME"
           title={t('tab.me')}
           subtitle={t('me.subtitle')}
+          right={
+            <Tip label={t('settings.migrateScan')}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('settings.migrateScan')}
+                onPress={() => setMigrateOpen(true)}
+                style={({ pressed }) => [
+                  styles.headerIcon,
+                  { backgroundColor: palette.surface, borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <Ionicons name="qr-code-outline" size={17} color={palette.text} />
+              </Pressable>
+            </Tip>
+          }
         />
 
         {/* 阅读身份卡：画像即身份；点按看完整统计 */}
@@ -253,31 +271,36 @@ export function MeScreen({
 
       {/* 从「我的」进入的设置/统计/扫码/关于：全屏 Modal（RN Modal 天然盖住底部 TabBar） */}
       {settingsOpen ? (
-        <FullScreenModal visible onClose={() => setSettingsOpen(false)}>
+        <View style={[styles.inlineOverlay, { backgroundColor: palette.bg }]}>
           <SettingsScreen onAddFeed={onAddFeed} onClose={() => setSettingsOpen(false)} />
-        </FullScreenModal>
+        </View>
       ) : null}
       {statsOpen ? (
         <FullScreenModal visible onClose={() => setStatsOpen(false)}>
           <StatsScreen visible onClose={() => setStatsOpen(false)} />
         </FullScreenModal>
       ) : null}
+      {migrateOpen ? (
+        <MigrateScreen visible onClose={() => setMigrateOpen(false)} />
+      ) : null}
       {trashOpen ? (
-        <FullScreenModal visible onClose={() => setTrashOpen(false)}>
+        <View style={[styles.inlineOverlay, { backgroundColor: palette.bg }]}>
           <TrashScreen visible onClose={() => setTrashOpen(false)} />
-        </FullScreenModal>
+        </View>
       ) : null}
       {aboutOpen ? (
-        <AboutScreen
-          visible
-          onClose={() => setAboutOpen(false)}
-          onOpenFeedback={() => setFeedbackOpen(true)}
-        />
+        <View style={[styles.inlineOverlay, { backgroundColor: palette.bg }]}>
+          <AboutScreen
+            visible
+            onClose={() => setAboutOpen(false)}
+            onOpenFeedback={() => setFeedbackOpen(true)}
+          />
+        </View>
       ) : null}
       {feedbackOpen ? (
-        <FullScreenModal visible onClose={() => setFeedbackOpen(false)}>
+        <View style={[styles.inlineOverlay, { backgroundColor: palette.bg, zIndex: 20 }]}>
           <FeedbackScreen visible onClose={() => setFeedbackOpen(false)} />
-        </FullScreenModal>
+        </View>
       ) : null}
     </>
   );
@@ -399,5 +422,13 @@ const styles = StyleSheet.create({
   },
   fullScreen: {
     flex: 1,
+  },
+  inlineOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
   },
 });

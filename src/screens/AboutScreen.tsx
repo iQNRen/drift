@@ -71,7 +71,6 @@ export function AboutScreen({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.flex}>
         <Pressable style={styles.overlay} onPress={onClose}>
           <View
@@ -209,7 +208,6 @@ export function AboutScreen({
           </View>
         </Pressable>
       </View>
-    </Modal>
   );
 }
 

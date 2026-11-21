@@ -106,6 +106,12 @@ function Root() {
     setTabBarHidden((prev) => (prev === hidden ? prev : hidden));
   }, []);
 
+  // 切换标签时重置标签栏隐藏态（滚动页面可能把它藏了）
+  const handleTabChange = useCallback((key: TabKey) => {
+    setTab(key);
+    setTabBarHidden(false);
+  }, []);
+
   // web 端快捷键：1-4 切换标签，R 刷新，/ 打开搜索，J/K 滚动时间线，A 全部标为已读（时间线里再确认）
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -115,7 +121,7 @@ function Root() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key >= '1' && e.key <= '4') {
         const tabs: TabKey[] = ['timeline', 'feeds', 'saved', 'me'];
-        setTab(tabs[Number(e.key) - 1]);
+        handleTabChange(tabs[Number(e.key) - 1]);
         return;
       }
       switch (e.key.toLowerCase()) {
@@ -141,7 +147,7 @@ function Root() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [refreshAll]);
+  }, [refreshAll, handleTabChange]);
 
   const openArticle = useCallback(
     (id: string) => {
@@ -336,7 +342,7 @@ function Root() {
 
       <TabBar
         active={tab}
-        onChange={setTab}
+        onChange={handleTabChange}
         badges={{ timeline: unread }}
         hidden={autoHideTabBar && tabBarHidden}
       />

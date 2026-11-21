@@ -224,6 +224,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
+    // 高于页内浮层（zIndex 10），设置/关于等页内页面打开时标签栏保持可见
+    zIndex: 20,
   },
   shell: {
     flexDirection: 'row',
