@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Alert,
   Linking,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -70,144 +69,150 @@ export function AboutScreen({
     }
   };
 
+  if (!visible) return null;
+
   return (
-      <View style={styles.flex}>
-        <Pressable style={styles.overlay} onPress={onClose}>
+    <View style={[styles.flex, { backgroundColor: palette.bg, paddingTop: insets.top }]}>
+      <View style={styles.pageHeader}>
+        <Pressable
+          onPress={onClose}
+          hitSlop={10}
+          accessibilityLabel={t('common.back')}
+          style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
+        </Pressable>
+        <Text style={[styles.pageTitle, { color: palette.text }]}>{t('about.title')}</Text>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: space.xl,
+          paddingBottom: 40,
+          gap: space.lg,
+        }}
+        bounces={false}
+      >
+        {/* 应用徽标 + 名称 */}
+        <View style={styles.hero}>
           <View
             style={[
-              styles.sheet,
-              {
-                backgroundColor: palette.surface,
-                paddingBottom: Math.max(insets.bottom, space.lg) + space.md,
-              },
+              styles.logo,
+              { backgroundColor: palette.accentSoft, borderColor: palette.border },
             ]}
           >
-            <View style={[styles.handle, { backgroundColor: palette.border }]} />
-            <Text style={[styles.title, { color: palette.text }]}>{t('about.title')}</Text>
-
-            <ScrollView contentContainerStyle={{ gap: space.lg }} bounces={false}>
-              {/* 应用徽标 + 名称 */}
-              <View style={styles.hero}>
-                <View
-                  style={[
-                    styles.logo,
-                    { backgroundColor: palette.accentSoft, borderColor: palette.border },
-                  ]}
-                >
-                  <Ionicons name="newspaper-outline" size={30} color={palette.accent} />
-                </View>
-                <Text style={[styles.appName, { color: palette.text }]}>{appName}</Text>
-                <Text style={[styles.tagline, { color: palette.textMuted }]}>{tagline}</Text>
-                <View style={[styles.versionChip, { backgroundColor: palette.surfaceAlt }]}>
-                  <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
-                    {t('about.version')} {version}
-                  </Text>
-                </View>
-              </View>
-
-              {/* 项目介绍 */}
-              <View
-                style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
-              >
-                <Text style={[styles.cardTitle, { color: palette.text }]}>
-                  {t('about.introTitle')}
-                </Text>
-                <Text style={[styles.cardBody, { color: palette.textMuted }]}>
-                  {t('about.intro')}
-                </Text>
-              </View>
-
-              {/* 信息行 */}
-              <View
-                style={[styles.group, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
-              >
-                <Row palette={palette} label={t('about.version')} value={version} />
-                <Divider palette={palette} />
-                <Row
-                  palette={palette}
-                  label={t('about.repo')}
-                  value="GitHub ›"
-                  onPress={openRepo}
-                  valueColor={palette.accent}
-                />
-                <Divider palette={palette} />
-                <Row palette={palette} label={t('about.tech')} value={t('about.techValue')} />
-                <Divider palette={palette} />
-                <Row
-                  palette={palette}
-                  label={t('settings.updateCheck')}
-                  value={`${t('settings.updateVersion')} ${version}`}
-                  onPress={runUpdateCheck}
-                  valueColor={palette.accent}
-                />
-                <Divider palette={palette} />
-                <Row
-                  palette={palette}
-                  label={t('settings.feedback')}
-                  value="GitHub ›"
-                  onPress={() => onOpenFeedback?.()}
-                  valueColor={palette.accent}
-                />
-              </View>
-
-              {/* 赞助：页面底部居中，克制的样式 */}
-              <View style={[styles.supportWrap, { borderTopColor: palette.border }]}>
-                <View style={[styles.supportAvatar, { backgroundColor: palette.accentSoft }]}>
-                  <Ionicons name="heart" size={18} color={palette.accent} />
-                </View>
-                <Text style={[styles.supportTitle, { color: palette.text }]}>
-                  {t('about.supportTitle')}
-                </Text>
-                <Text style={[styles.supportDesc, { color: palette.textMuted }]}>
-                  {t('about.supportDesc')}
-                </Text>
-                <View style={[styles.supportQrWrap, { backgroundColor: palette.surface }]}>
-                  <QRCode value={primarySupportUrl()} size={88} />
-                  <Text style={[styles.supportQrHint, { color: palette.textFaint }]}>
-                    {t('about.supportScan')}
-                  </Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => Linking.openURL(SUPPORT_LINKS.githubSponsors).catch(() => undefined)}
-                  style={({ pressed }) => [
-                    styles.supportBtn,
-                    { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
-                  ]}
-                >
-                  <Ionicons name="logo-github" size={14} color={palette.accentText} />
-                  <Text style={{ color: palette.accentText, fontSize: 12, fontWeight: '700' }}>
-                    {t('about.supportGithub')}
-                  </Text>
-                </Pressable>
-                {SUPPORT_LINKS.afdian ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => Linking.openURL(SUPPORT_LINKS.afdian).catch(() => undefined)}
-                    style={({ pressed }) => [
-                      styles.supportBtnGhost,
-                      {
-                        backgroundColor: palette.surface,
-                        borderColor: palette.border,
-                        opacity: pressed ? 0.8 : 1,
-                      },
-                    ]}
-                  >
-                    <Ionicons name="heart-outline" size={14} color={palette.text} />
-                    <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
-                      {t('about.supportAfdian')}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-
-              <Text style={[styles.footer, { color: palette.textFaint }]}>
-                © 2026 iQNRen · Drift
-              </Text>
-            </ScrollView>
+            <Ionicons name="newspaper-outline" size={30} color={palette.accent} />
           </View>
-        </Pressable>
-      </View>
+          <Text style={[styles.appName, { color: palette.text }]}>{appName}</Text>
+          <Text style={[styles.tagline, { color: palette.textMuted }]}>{tagline}</Text>
+          <View style={[styles.versionChip, { backgroundColor: palette.surfaceAlt }]}>
+            <Text style={{ color: palette.textMuted, fontSize: 11.5, fontWeight: '600' }}>
+              {t('about.version')} {version}
+            </Text>
+          </View>
+        </View>
+
+        {/* 项目介绍 */}
+        <View
+          style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+        >
+          <Text style={[styles.cardTitle, { color: palette.text }]}>
+            {t('about.introTitle')}
+          </Text>
+          <Text style={[styles.cardBody, { color: palette.textMuted }]}>
+            {t('about.intro')}
+          </Text>
+        </View>
+
+        {/* 信息行 */}
+        <View
+          style={[styles.group, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+        >
+          <Row palette={palette} label={t('about.version')} value={version} />
+          <Divider palette={palette} />
+          <Row
+            palette={palette}
+            label={t('about.repo')}
+            value="GitHub ›"
+            onPress={openRepo}
+            valueColor={palette.accent}
+          />
+          <Divider palette={palette} />
+          <Row palette={palette} label={t('about.tech')} value={t('about.techValue')} />
+          <Divider palette={palette} />
+          <Row
+            palette={palette}
+            label={t('settings.updateCheck')}
+            value={`${t('settings.updateVersion')} ${version}`}
+            onPress={runUpdateCheck}
+            valueColor={palette.accent}
+          />
+          <Divider palette={palette} />
+          <Row
+            palette={palette}
+            label={t('settings.feedback')}
+            value="GitHub ›"
+            onPress={() => onOpenFeedback?.()}
+            valueColor={palette.accent}
+          />
+        </View>
+
+        {/* 赞助：页面底部居中，克制的样式 */}
+        <View style={[styles.supportWrap, { borderTopColor: palette.border }]}>
+          <View style={[styles.supportAvatar, { backgroundColor: palette.accentSoft }]}>
+            <Ionicons name="heart" size={18} color={palette.accent} />
+          </View>
+          <Text style={[styles.supportTitle, { color: palette.text }]}>
+            {t('about.supportTitle')}
+          </Text>
+          <Text style={[styles.supportDesc, { color: palette.textMuted }]}>
+            {t('about.supportDesc')}
+          </Text>
+          <View style={[styles.supportQrWrap, { backgroundColor: palette.surface }]}>
+            <QRCode value={primarySupportUrl()} size={88} />
+            <Text style={[styles.supportQrHint, { color: palette.textFaint }]}>
+              {t('about.supportScan')}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => Linking.openURL(SUPPORT_LINKS.githubSponsors).catch(() => undefined)}
+            style={({ pressed }) => [
+              styles.supportBtn,
+              { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            <Ionicons name="logo-github" size={14} color={palette.accentText} />
+            <Text style={{ color: palette.accentText, fontSize: 12, fontWeight: '700' }}>
+              {t('about.supportGithub')}
+            </Text>
+          </Pressable>
+          {SUPPORT_LINKS.afdian ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => Linking.openURL(SUPPORT_LINKS.afdian).catch(() => undefined)}
+              style={({ pressed }) => [
+                styles.supportBtnGhost,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="heart-outline" size={14} color={palette.text} />
+              <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
+                {t('about.supportAfdian')}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Text style={[styles.footer, { color: palette.textFaint }]}>
+          © 2026 iQNRen · Drift
+        </Text>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -242,64 +247,95 @@ function Row({
 }
 
 function Divider({ palette }: { palette: ReturnType<typeof useStore>['palette'] }) {
-  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: palette.border }} />;
+  return <View style={[styles.divider, { backgroundColor: palette.border }]} />;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.42)',
-  },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+  pageHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
     paddingHorizontal: space.xl,
-    paddingTop: space.md,
-    maxHeight: '84%',
+    paddingVertical: space.md,
   },
-  handle: {
-    width: 42,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: space.xs,
-  },
-  title: {
-    fontSize: typeScale.headline + 2,
+  pageTitle: {
+    fontSize: typeScale.title,
     fontWeight: '800',
-    letterSpacing: -0.4,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   hero: {
     alignItems: 'center',
-    paddingVertical: space.md,
     gap: space.sm,
+    marginTop: space.lg,
   },
   logo: {
     width: 64,
     height: 64,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   appName: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: -0.8,
   },
   tagline: {
     fontSize: 12.5,
-    textAlign: 'center',
+  },
+  versionChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  card: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg,
+    gap: space.sm,
+  },
+  cardTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  cardBody: {
+    fontSize: 12.5,
+    lineHeight: 19,
+  },
+  group: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.lg,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+    paddingVertical: 13,
+  },
+  rowLabel: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  rowValue: {
+    fontSize: 13,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
   },
   supportWrap: {
     alignItems: 'center',
     gap: 10,
     marginTop: space.lg,
     paddingTop: space.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-
   },
   supportAvatar: {
     width: 40,
@@ -344,51 +380,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  versionChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    marginTop: 2,
-  },
-  card: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: space.lg,
-    gap: space.sm,
-  },
-  cardTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
-  },
-  cardBody: {
-    fontSize: 12.5,
-    lineHeight: 20,
-  },
-  group: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: 14,
-  },
-  rowLabel: {
-    fontSize: 13.5,
-    fontWeight: '600',
-  },
-  rowValue: {
-    flexShrink: 1,
-    fontSize: 12.5,
-    textAlign: 'right',
-  },
   footer: {
-    textAlign: 'center',
     fontSize: 11,
-    paddingTop: space.sm,
+    textAlign: 'center',
   },
 });
