@@ -121,7 +121,7 @@ export function TabBar({
       pointerEvents={hidden ? 'none' : 'box-none'}
       style={[
         styles.wrap,
-        { bottom: Math.max(insets.bottom, 12) + 8, transform: [{ translateY }] },
+        { bottom: Math.max(insets.bottom, 12) + 20, transform: [{ translateY }] },
       ]}
     >
       <View
