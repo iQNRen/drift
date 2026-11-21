@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +34,20 @@ export function MeScreen({
   const [aboutOpen, setAboutOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
+
+  // 设置/关于/回收站/反馈为页内页面（非 tabbar 页）：打开时隐藏标签栏，关闭后恢复
+  useEffect(() => {
+    onTabBarVisibility?.(
+      settingsOpen || migrateOpen || trashOpen || aboutOpen || feedbackOpen
+    );
+  }, [
+    settingsOpen,
+    migrateOpen,
+    trashOpen,
+    aboutOpen,
+    feedbackOpen,
+    onTabBarVisibility,
+  ]);
 
   const appName = Constants.expoConfig?.name ?? 'drift';
   const version = Constants.expoConfig?.version ?? '1.0.0';
