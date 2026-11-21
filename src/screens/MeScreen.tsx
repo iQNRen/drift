@@ -271,11 +271,7 @@ export function MeScreen({
         <AboutScreen
           visible
           onClose={() => setAboutOpen(false)}
-          onOpenFeedback={() => {
-            setAboutOpen(false);
-            // 等 About 的 slide 关闭动画结束再打开反馈表单，避免两个 Modal 叠加
-            setTimeout(() => setFeedbackOpen(true), 300);
-          }}
+          onOpenFeedback={() => setFeedbackOpen(true)}
         />
       ) : null}
       {feedbackOpen ? (
