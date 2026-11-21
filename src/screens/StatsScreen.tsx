@@ -227,6 +227,94 @@ export function StatsScreen({
 
   const maxBar = Math.max(...bars.map((b) => b.value), 1);
 
+  // ===== 阅读篇数柱状数据（与时长图同一套分桶）=====
+  const barsRead = useMemo<{ label: string; value: number }[]>(() => {
+    const byKey = new Map(range.map((s) => [s.date, s.readCount]));
+    const now = new Date();
+    if (tab === 'today') {
+      return [{ label: t('stats.today'), value: byKey.get(today) ?? 0 }];
+    }
+    if (tab === 'week') {
+      const out: { label: string; value: number }[] = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        out.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, value: byKey.get(dateKey(d)) ?? 0 });
+      }
+      return out;
+    }
+    if (tab === 'month') {
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const out: { label: string; value: number }[] = [];
+      for (let sB = 1; sB <= daysInMonth; sB += 7) {
+        const e = Math.min(sB + 6, daysInMonth);
+        let v = 0;
+        for (let d = sB; d <= e; d++) v += byKey.get(dateKey(new Date(year, month, d))) ?? 0;
+        out.push({ label: `${sB}-${e}日`, value: v });
+      }
+      return out;
+    }
+    if (tab === 'year') {
+      const months = new Array(12).fill(0) as number[];
+      for (const st of range) {
+        const m = parseInt(st.date.slice(5, 7), 10) - 1;
+        if (m >= 0 && m < 12) months[m] += st.readCount;
+      }
+      return months.map((v, i) => ({ label: `${i + 1}月`, value: v }));
+    }
+    if (!customStart || !customEnd) return [];
+    const out: { label: string; value: number }[] = [];
+    for (let d = new Date(customStart); d <= customEnd; d.setDate(d.getDate() + 1)) {
+      out.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, value: byKey.get(dateKey(d)) ?? 0 });
+    }
+    return out;
+  }, [tab, range, usageStats, today, customStart, customEnd, t]);
+  const maxBarRead = Math.max(...barsRead.map((b) => b.value), 1);
+
+  // ===== 与上一等长周期对比 =====
+  const compare = useMemo(() => {
+    const span = rangeMs.endMs - rangeMs.startMs;
+    const prevStart = rangeMs.startMs - span - 1;
+    const prevEnd = rangeMs.startMs - 1;
+    const inRange = (s: UsageStat) => {
+      const t0 = new Date(`${s.date}T12:00:00`).getTime();
+      return t0 >= prevStart && t0 <= prevEnd;
+    };
+    const prev = usageStats.filter(inRange);
+    const prevRead = prev.reduce((acc, st) => acc + st.readCount, 0);
+    const prevMs = prev.reduce((acc, st) => acc + st.openMs, 0);
+    const deltaOf = (cur: number, before: number) =>
+      before > 0 ? Math.round(((cur - before) / before) * 100) : null;
+    return {
+      readDelta: deltaOf(total.readCount, prevRead),
+      durationDelta: deltaOf(total.openMs, prevMs),
+      prevRead,
+      prevDuration: formatDuration(prevMs),
+    };
+  }, [usageStats, rangeMs, total]);
+
+  // ===== 活跃热力：最近 5 周（列=周，格=天，深浅=当天时长）=====
+  const heatmap = useMemo(() => {
+    const byKey = new Map(usageStats.map((st) => [st.date, st.openMs]));
+    const cols: { key: string; day: number; ms: number; month: number }[][] = [];
+    const end = new Date();
+    for (let w = 4; w >= 0; w--) {
+      const col: { key: string; day: number; ms: number; month: number }[] = [];
+      for (let dIdx = 6; dIdx >= 0; dIdx--) {
+        const d = new Date(end);
+        d.setDate(end.getDate() - (w * 7 + dIdx));
+        const key = dateKey(d);
+        col.push({ key, day: d.getDate(), ms: byKey.get(key) ?? 0, month: d.getMonth() + 1 });
+      }
+      cols.push(col);
+    }
+    return cols;
+  }, [usageStats]);
+  const heatMax = Math.max(...heatmap.flat().map((c) => c.ms), 1);
+  const avgMinutesPerArticle = total.readCount > 0 ? Math.round(total.openMs / 60_000 / total.readCount) : 0;
+
   // 柱体生长动画：切换维度或首次打开时从 0 长到目标高度
   const [progress] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -489,6 +577,110 @@ export function StatsScreen({
           </View>
         </View>
 
+        {/* 阅读篇数柱状图 */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.readChartTitle')}</Text>
+          <View style={styles.chart}>
+            {barsRead.map((b, i) => {
+              const targetPx = Math.max(
+                (b.value / maxBarRead) * BAR_TRACK_HEIGHT,
+                b.value > 0 ? 6 : 2
+              );
+              const fillHeight = progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, targetPx],
+              });
+              const valueOpacity = progress.interpolate({
+                inputRange: [0.5, 1],
+                outputRange: [0, 1],
+              });
+              return (
+                <View key={i} style={styles.barCol}>
+                  <Animated.Text
+                    numberOfLines={1}
+                    style={[
+                      styles.barValue,
+                      { color: b.value > 0 ? palette.accent : palette.textFaint, opacity: valueOpacity },
+                    ]}
+                  >
+                    {b.value > 0 ? b.value : ''}
+                  </Animated.Text>
+                  <View style={styles.barTrack}>
+                    <Animated.View
+                      style={[
+                        styles.barFill,
+                        {
+                          height: fillHeight,
+                          backgroundColor: b.value > 0 ? palette.accent : palette.border,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text numberOfLines={1} style={[styles.barLabel, { color: palette.textFaint }]}>
+                    {b.label}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 与上一周期对比 */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.compareTitle')}</Text>
+          {[
+            {
+              label: t('stats.read'),
+              cur: `${total.readCount} ${t('daily.unitArticle')}`,
+              before: `${compare.prevRead} ${t('daily.unitArticle')}`,
+              delta: compare.readDelta,
+            },
+            {
+              label: t('stats.duration'),
+              cur: formatDuration(total.openMs),
+              before: compare.prevDuration,
+              delta: compare.durationDelta,
+            },
+          ].map((row) => (
+            <View key={row.label} style={styles.compareRow}>
+              <Text style={{ color: palette.textMuted, fontSize: 12, width: 72 }}>{row.label}</Text>
+              <Text style={{ color: palette.text, fontSize: 13.5, fontWeight: '700', flex: 1 }}>
+                {row.cur}
+              </Text>
+              <Text style={{ color: palette.textFaint, fontSize: 12 }}>{row.before}</Text>
+              {row.delta !== null ? (
+                <View
+                  style={[
+                    styles.deltaChip,
+                    {
+                      backgroundColor:
+                        row.delta >= 0 ? palette.accentSoft : palette.surfaceAlt,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={row.delta >= 0 ? 'trending-up' : 'trending-down'}
+                    size={12}
+                    color={row.delta >= 0 ? palette.accent : palette.textMuted}
+                  />
+                  <Text
+                    style={{
+                      color: row.delta >= 0 ? palette.accent : palette.textMuted,
+                      fontSize: 11,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {row.delta >= 0 ? '+' : ''}
+                    {row.delta}%
+                  </Text>
+                </View>
+              ) : (
+                <Text style={{ color: palette.textFaint, fontSize: 11 }}>—</Text>
+              )}
+            </View>
+          ))}
+        </View>
+
         {/* 总结 */}
         <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.summary')}</Text>
@@ -555,6 +747,41 @@ export function StatsScreen({
                 </View>
               </View>
 
+              {/* 来源构成：单条堆叠占比条 */}
+              {persona.topFeeds.length > 0 ? (
+                <>
+                  <Text style={[styles.subTitle, { color: palette.text }]}>
+                    {t('stats.sourceMix')}
+                  </Text>
+                  <View style={[styles.mixStrip, { backgroundColor: palette.surfaceAlt }]}>
+                    {persona.topFeeds.map((f) => (
+                      <View
+                        key={f.id}
+                        style={{
+                          flex: Math.max(f.pct, 0.02),
+                          backgroundColor: f.color ?? palette.accent,
+                        }}
+                      />
+                    ))}
+                  </View>
+                  <View style={styles.mixLegend}>
+                    {persona.topFeeds.slice(0, 3).map((f) => (
+                      <View key={f.id} style={styles.mixLegendItem}>
+                        <View
+                          style={[
+                            styles.mixLegendDot,
+                            { backgroundColor: f.color ?? palette.accent },
+                          ]}
+                        />
+                        <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 10.5, flex: 1 }}>
+                          {f.title} {Math.round(f.pct * 100)}%
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+
               {/* 阅读时段分布 */}
               <Text style={[styles.subTitle, { color: palette.text }]}>{t('stats.hourDist')}</Text>
               <View style={styles.hourRow}>
@@ -599,6 +826,7 @@ export function StatsScreen({
                   { value: t('stats.habitStreak', { n: persona.streak }), label: t('stats.habitStreakLabel') },
                   { value: t('stats.habitDaily', { n: persona.dailyAvg.toFixed(1) }), label: t('stats.habitDailyLabel') },
                   { value: t('stats.habitInteraction', { n: Math.round(persona.interactionPct * 100) }), label: t('stats.habitInteractionLabel') },
+                  { value: `${avgMinutesPerArticle} ${t('stats.minUnit')}`, label: t('stats.habitAvgArticleLabel') },
                 ].map((cell) => (
                   <View key={cell.label} style={styles.habitCell}>
                     <Text style={{ color: palette.text, fontSize: 15, fontWeight: '800' }}>
@@ -695,6 +923,47 @@ export function StatsScreen({
               </View>
             </>
           )}
+        </View>
+
+        {/* 活跃热力：最近 5 周，GitHub contributions 风格 */}
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <View style={styles.overviewRow}>
+            <Text style={[styles.sectionTitle, { color: palette.text }]}>{t('stats.heatmapTitle')}</Text>
+            <View style={styles.heatLegend}>
+              <Text style={{ color: palette.textFaint, fontSize: 10 }}>{t('stats.heatLow')}</Text>
+              <View style={styles.heatLegendCells}>
+                {[0.15, 0.4, 0.7, 1].map((o) => (
+                  <View
+                    key={o}
+                    style={[styles.heatLegendCell, { backgroundColor: palette.accent, opacity: o }]}
+                  />
+                ))}
+              </View>
+              <Text style={{ color: palette.textFaint, fontSize: 10 }}>{t('stats.heatHigh')}</Text>
+            </View>
+          </View>
+          <View style={styles.heatGrid}>
+            {heatmap.map((col, ci) => (
+              <View key={ci} style={styles.heatCol}>
+                {col.map((cell) => {
+                  const intensity = cell.ms > 0 ? 0.3 + 0.7 * Math.min(cell.ms / (60 * 60_000), 1) : 0;
+                  return (
+                    <View
+                      key={cell.key}
+                      style={[
+                        styles.heatCell,
+                        {
+                          backgroundColor:
+                            cell.ms > 0 ? palette.accent : palette.surfaceAlt,
+                          opacity: cell.ms > 0 ? intensity : 1,
+                        },
+                      ]}
+                    />
+                  );
+                })}
+              </View>
+            ))}
+          </View>
         </View>
 
         {usageStats.length === 0 ? (
@@ -861,6 +1130,12 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 11.5,
   },
+  overviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
   sectionTitle: {
     fontSize: 13,
     fontWeight: '800',
@@ -939,6 +1214,70 @@ const styles = StyleSheet.create({
   personaInsight: {
     fontSize: 12,
     lineHeight: 18,
+  },
+  mixStrip: {
+    flexDirection: 'row',
+    height: 10,
+    borderRadius: 5,
+    overflow: 'hidden',
+    gap: 1,
+  },
+  mixLegend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  mixLegendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: '45%',
+  },
+  mixLegendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  compareRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  deltaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  heatLegend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  heatLegendCells: {
+    flexDirection: 'row',
+    gap: 2,
+  },
+  heatLegendCell: {
+    width: 10,
+    height: 10,
+    borderRadius: 3,
+  },
+  heatGrid: {
+    flexDirection: 'row',
+    gap: 3,
+    marginTop: 4,
+  },
+  heatCol: {
+    gap: 3,
+  },
+  heatCell: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
   },
   personaTags: {
     flexDirection: 'row',
