@@ -10,11 +10,13 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import QRCode from 'react-native-qrcode-svg';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useI18n } from '../lib/i18n';
-import { applyUpdate, checkForUpdate } from '../lib/updates';
+import { SUPPORT_LINKS, primarySupportUrl } from '../lib/support';
 import { useStore } from '../store';
+import { applyUpdate, checkForUpdate } from '../lib/updates';
 import { radius, space, typeScale } from '../theme';
 
 const REPO_URL = 'https://github.com/iQNRen/drift';
@@ -114,6 +116,66 @@ export function AboutScreen({
                 <Text style={[styles.cardBody, { color: palette.textMuted }]}>
                   {t('about.intro')}
                 </Text>
+              </View>
+
+              {/* 赞助：二维码扫码直达 + 链接按钮 */}
+              <View
+                style={[
+                  styles.supportCard,
+                  { backgroundColor: palette.accentSoft, borderColor: palette.border },
+                ]}
+              >
+                <View style={styles.supportHead}>
+                  <Ionicons name="heart" size={15} color={palette.accent} />
+                  <Text style={[styles.supportTitle, { color: palette.text }]}>
+                    {t('about.supportTitle')}
+                  </Text>
+                </View>
+                <Text style={[styles.supportDesc, { color: palette.textMuted }]}>
+                  {t('about.supportDesc')}
+                </Text>
+                <View style={styles.supportBody}>
+                  <View style={[styles.supportQrWrap, { backgroundColor: palette.surface }]}>
+                    <QRCode value={primarySupportUrl()} size={96} />
+                    <Text style={[styles.supportQrHint, { color: palette.textFaint }]}>
+                      {t('about.supportScan')}
+                    </Text>
+                  </View>
+                  <View style={styles.supportLinks}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => Linking.openURL(SUPPORT_LINKS.githubSponsors).catch(() => undefined)}
+                      style={({ pressed }) => [
+                        styles.supportBtn,
+                        { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
+                      ]}
+                    >
+                      <Ionicons name="logo-github" size={14} color={palette.accentText} />
+                      <Text style={{ color: palette.accentText, fontSize: 12, fontWeight: '700' }}>
+                        {t('about.supportGithub')}
+                      </Text>
+                    </Pressable>
+                    {SUPPORT_LINKS.afdian ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => Linking.openURL(SUPPORT_LINKS.afdian).catch(() => undefined)}
+                        style={({ pressed }) => [
+                          styles.supportBtn,
+                          {
+                            backgroundColor: palette.surface,
+                            borderColor: palette.border,
+                            opacity: pressed ? 0.8 : 1,
+                          },
+                        ]}
+                      >
+                        <Ionicons name="heart-outline" size={14} color={palette.text} />
+                        <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
+                          {t('about.supportAfdian')}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
               </View>
 
               {/* 信息行 */}
@@ -247,6 +309,51 @@ const styles = StyleSheet.create({
   tagline: {
     fontSize: 12.5,
     textAlign: 'center',
+  },
+  supportCard: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: space.lg,
+    gap: space.md,
+  },
+  supportHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  supportTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  supportDesc: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  supportBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  supportQrWrap: {
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: radius.md,
+    gap: 6,
+  },
+  supportQrHint: {
+    fontSize: 9.5,
+  },
+  supportLinks: {
+    flex: 1,
+    gap: 8,
+  },
+  supportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: radius.md,
   },
   versionChip: {
     paddingHorizontal: 12,
