@@ -44,12 +44,16 @@ export function TimelineScreen({
   onOpenAgent,
   onOpenDaily,
   onTabBarVisibility,
+  feedFocus,
+  onCloseFeedFocus,
 }: {
   onOpenArticle: (id: string) => void;
   onAddFeed: () => void;
   onOpenAgent: () => void;
   onOpenDaily?: () => void;
   onTabBarVisibility?: (hidden: boolean) => void;
+  feedFocus?: { id: string; title: string } | null;
+  onCloseFeedFocus?: () => void;
 }) {
   const {
     articles,
@@ -62,6 +66,9 @@ export function TimelineScreen({
     markAllRead,
     toggleStar,
     toggleRead,
+    searchHistory,
+    addSearchHistory,
+    clearSearchHistory,
     remoteFeatures,
   } = useStore();
   const { t } = useI18n();
@@ -112,6 +119,7 @@ export function TimelineScreen({
 
   const visible = useMemo(() => {
     let list = articles;
+    if (feedFocus) list = list.filter((a) => a.feedId === feedFocus.id);
     if (filter === 'unread') list = list.filter((a) => !a.read);
     if (filter === 'starred') list = list.filter((a) => a.starred);
     if (categoryFilter) {
@@ -137,7 +145,7 @@ export function TimelineScreen({
         feedTitle.toLowerCase().includes(q)
       );
     });
-  }, [articles, filter, categoryFilter, query, feedById, feeds]);
+  }, [articles, filter, categoryFilter, query, feedById, feeds, feedFocus]);
 
   const sections = useMemo(() => {
     const groups: { title: string; data: Article[] }[] = [];
@@ -204,6 +212,7 @@ export function TimelineScreen({
   }, [query, searchOpen, feeds, articles]);
 
   const closeSearch = () => {
+    if (query.trim()) addSearchHistory(query.trim());
     setSearchOpen(false);
     setQuery('');
     resetRenderLimit();
@@ -479,7 +488,58 @@ export function TimelineScreen({
                     ))}
                   </View>
                 ) : null}
+                {query.trim().length === 0 && searchHistory.length > 0 ? (
+                  <View
+                    style={[
+                      styles.suggestCard,
+                      { backgroundColor: palette.surface, borderColor: palette.border },
+                    ]}
+                  >
+                    <View style={styles.historyHead}>
+                      <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>
+                        {t('timeline.searchHistory')}
+                      </Text>
+                      <Pressable hitSlop={6} onPress={clearSearchHistory}>
+                        <Text style={{ color: palette.accent, fontSize: 10.5 }}>
+                          {t('timeline.clearHistory')}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <View style={styles.historyChips}>
+                      {searchHistory.map((q) => (
+                        <Pressable
+                          key={q}
+                          onPress={() => {
+                            setQuery(q);
+                            resetRenderLimit();
+                          }}
+                          style={[styles.historyChip, { backgroundColor: palette.surfaceAlt }]}
+                          accessibilityRole="button"
+                        >
+                          <Text style={{ color: palette.text, fontSize: 12 }}>{q}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
               </View>
+            ) : null}
+
+            {feedFocus ? (
+              <Pressable
+                onPress={onCloseFeedFocus}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.feedFocusRow,
+                  { backgroundColor: palette.accentSoft, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <Ionicons name="albums-outline" size={13} color={palette.accent} />
+                <Text numberOfLines={1} style={{ color: palette.accent, fontSize: 11.5, fontWeight: '600', flex: 1 }}>
+                  {t('timeline.feedFocus', { title: feedFocus.title })}
+                </Text>
+                <Ionicons name="close" size={13} color={palette.accent} />
+              </Pressable>
             ) : null}
 
             {feeds.length > 1 || categories.length > 0 ? (
@@ -1033,6 +1093,36 @@ const styles = StyleSheet.create({
   suggestDivider: {
     height: StyleSheet.hairlineWidth,
     marginLeft: 34,
+  },
+  historyHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.md,
+    paddingTop: 8,
+    paddingBottom: 2,
+  },
+  historyChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingHorizontal: space.md,
+    paddingBottom: 10,
+  },
+  historyChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+  },
+  feedFocusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginHorizontal: space.xl,
+    marginTop: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: 8,
+    borderRadius: radius.md,
   },
   sourceTabs: {
     flexDirection: 'row',

@@ -34,6 +34,8 @@ export type Article = {
   readAt?: number;
   /** 初次入库时间（“当日更新”按这个算，与 RSS 原始发布日期无关） */
   arrivedAt?: number;
+  /** 阅读进度（0-1，滚动位置），重开文章时恢复 */
+  readProgress?: number;
   /** 收藏后归档（默认 false，不占「全部」列表） */
   archived?: boolean;
 };
@@ -179,6 +181,8 @@ export type AppState = {
   autoHideTabBar?: boolean;
   /** 自定义强调色（hex，null/缺省 = 跟随主题默认） */
   accentColor?: string;
+  /** 搜索历史（最近 6 条） */
+  searchHistory?: string[];
   /** 是否开启 AI 总结（文章要点由 AI 生成，失败回退本地） */
   aiSummary?: boolean;
   /** 第三方 OpenAI 兼容 AI 服务配置；未配置则用内置免费端点 */

@@ -15,6 +15,7 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewInstance,
   type ViewInstance,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -37,6 +38,21 @@ const IMG_MARKER = /^\[img:([^\]]+)\]$/;
 const VIDEO_MARKER = /^\[video:([^\]]+)\]$/;
 const IFRAME_MARKER = /^\[iframe:([^\]]+)\]$/;
 
+/** 行内链接标记拆分：[link:url|文字] → 文本段 + 链接段 */
+function splitInline(text: string): { type: 'text' | 'link'; value: string; url?: string }[] {
+  const parts: { type: 'text' | 'link'; value: string; url?: string }[] = [];
+  const re = /\[link:([^|\]]+)\|([\s\S]+?)\]/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m.index > last) parts.push({ type: 'text', value: text.slice(last, m.index) });
+    parts.push({ type: 'link', value: m[2], url: m[1] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push({ type: 'text', value: text.slice(last) });
+  return parts;
+}
+
 /** 询问 AI 的一次问答（对话形式可追问） */
 type AskTurn = { id: number; question: string; answer: string };
 
@@ -47,8 +63,18 @@ export function ArticleScreen({
   articleId: string;
   onClose: () => void;
 }) {
-  const { articles, feeds, notes, palette, readerFont, toggleStar, addNote, aiSummary, showToast } =
-    useStore();
+  const {
+    articles,
+    feeds,
+    notes,
+    palette,
+    readerFont,
+    toggleStar,
+    addNote,
+    setArticleProgress,
+    aiSummary,
+    showToast,
+  } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [imgFailed, setImgFailed] = useState(false);
@@ -60,6 +86,7 @@ export function ArticleScreen({
   } | null>(null);
   const [translating, setTranslating] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [speechRate, setSpeechRate] = useState(1);
   const [noteSheet, setNoteSheet] = useState<SheetState | null>(null);
   // AI 总结：开启后要点由 AI 生成，失败回退本地
   const [aiPoints, setAiPoints] = useState<string[] | null>(null);
@@ -206,16 +233,40 @@ export function ArticleScreen({
     [articleNotes]
   );
 
+  // 屏幕左缘右滑返回上一级（iOS 风格边缘手势）。
+  // 只认从左边缘开始的水平右滑，避免与 web 端选中文字的水平拖拽冲突。
+  const backPan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) =>
+          g.x0 < 80 && g.dx > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderRelease: (_e, g) => {
+          if (g.dx > 80) onClose();
+        },
+      }),
+    [onClose]
+  );
+
+  // 阅读进度：离开文章时保存，重开时恢复滚动位置
+  const savedProgressRef = useRef(article?.readProgress ?? 0);
+  const restoreRef = useRef(article?.readProgress ?? 0);
+  const restoreDoneRef = useRef(false);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+
   if (!article) return null;
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     const max = contentSize.height - layoutMeasurement.height;
-    if (max <= 0) return;
-    const next = Math.min(1, Math.max(0, contentOffset.y / max));
+    const next = max > 0 ? Math.min(1, Math.max(0, contentOffset.y / max)) : 0;
     if (Math.abs(next - progressRef.current) > 0.015 || next === 1) {
       progressRef.current = next;
       setProgress(next);
+    }
+    // 每 10% 落一次盘，供下次恢复
+    if (Math.abs(next - savedProgressRef.current) > 0.1 || next >= 0.99) {
+      savedProgressRef.current = next;
+      setArticleProgress(article.id, next);
     }
   };
 
@@ -271,7 +322,22 @@ export function ArticleScreen({
       showToast(t('article.nothingToRead'));
       return;
     }
-    startSpeaking(body, () => setSpeaking(false));
+    startSpeaking(body, { rate: speechRate, onDone: () => setSpeaking(false) });
+    setSpeaking(true);
+  };
+
+  const SPEECH_RATES = [0.8, 1, 1.2];
+  const cycleSpeechRate = () => {
+    const next = SPEECH_RATES[(SPEECH_RATES.indexOf(speechRate) + 1) % SPEECH_RATES.length];
+    setSpeechRate(next);
+    if (!speaking) return;
+    // 朗读中换速：用当前文本重启
+    const body =
+      (translation ? translation.paragraphs : paragraphs)
+        .filter((p) => !IMG_MARKER.test(p.trim()))
+        .join('\n\n') || article.summary;
+    stopSpeaking();
+    startSpeaking(body, { rate: next, onDone: () => setSpeaking(false) });
     setSpeaking(true);
   };
 
@@ -289,15 +355,42 @@ export function ArticleScreen({
     });
   };
 
-  // 段落正文：命中已记笔记的句子时，拆成 [前缀, 下划线标注, 后缀] 三段渲染
+  // 段落正文：引用段用引用样式；含 [link:...] 的拆成可点击链接；
+  // 命中已记笔记的句子时拆成 [前缀, 下划线标注, 后缀]（与链接共存时优先链接）
   const renderParagraphBody = (text: string) => {
-    const hit = noteHit(text);
-    const marked = hit ? hit.text.trim() : '';
-    const idx = marked ? text.indexOf(marked) : -1;
     const baseStyle = [
       styles.paragraph,
       { color: palette.text, fontSize: font.body, lineHeight: font.line },
     ];
+    if (text.startsWith('❝ ')) {
+      return (
+        <Text style={[...baseStyle, styles.quoteText]}>{text}</Text>
+      );
+    }
+    const segments = splitInline(text);
+    const hasLink = segments.some((seg) => seg.type === 'link');
+    if (hasLink) {
+      return (
+        <Text style={baseStyle}>
+          {segments.map((seg, i) =>
+            seg.type === 'link' ? (
+              <Text
+                key={i}
+                onPress={() => openUrl(seg.url)}
+                style={{ color: palette.accent, textDecorationLine: 'underline' }}
+              >
+                {seg.value}
+              </Text>
+            ) : (
+              <Text key={i}>{seg.value}</Text>
+            )
+          )}
+        </Text>
+      );
+    }
+    const hit = noteHit(text);
+    const marked = hit ? hit.text.trim() : '';
+    const idx = marked ? text.indexOf(marked) : -1;
     if (idx < 0) {
       return <Text style={baseStyle}>{text}</Text>;
     }
@@ -308,6 +401,11 @@ export function ArticleScreen({
         {text.slice(idx + marked.length)}
       </Text>
     );
+  };
+
+  const openUrl = (url?: string) => {
+    if (!url) return;
+    Linking.openURL(url).catch(() => showToast(t('article.openFailed')));
   };
 
   const openAsk = () => {
@@ -390,20 +488,6 @@ export function ArticleScreen({
   const summaryBadge = useAi ? t('article.aiGenerated') : t('article.aiLocal');
   const summaryVisible = displayPoints.length >= 2 || (aiSummary && aiLoading);
 
-  // 屏幕左缘右滑返回上一级（iOS 风格边缘手势）。
-  // 只认从左边缘开始的水平右滑，避免与 web 端选中文字的水平拖拽冲突。
-  const backPan = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) =>
-          g.x0 < 80 && g.dx > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-        onPanResponderRelease: (_e, g) => {
-          if (g.dx > 80) onClose();
-        },
-      }),
-    [onClose]
-  );
-
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]} {...backPan.panHandlers}>
       <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>
@@ -445,6 +529,28 @@ export function ArticleScreen({
               />
             </Pressable>
           </Tip>
+          {speaking ? (
+            <Tip label={t('article.speechRate')}>
+              <Pressable
+                onPress={cycleSpeechRate}
+                accessibilityRole="button"
+                accessibilityLabel={t('article.speechRate')}
+                hitSlop={10}
+                style={({ pressed }) => [
+                  styles.roundButton,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    opacity: pressed ? 0.65 : 1,
+                  },
+                ]}
+              >
+                <Text style={{ color: palette.accent, fontSize: 10, fontWeight: '800' }}>
+                  {speechRate}×
+                </Text>
+              </Pressable>
+            </Tip>
+          ) : null}
           <Tip label={translation ? t('article.original') : t('article.translate')}>
             <Pressable
               onPress={toggleTranslation}
@@ -523,6 +629,7 @@ export function ArticleScreen({
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{
           paddingHorizontal: space.xl,
           paddingBottom: insets.bottom + 40,
@@ -530,6 +637,12 @@ export function ArticleScreen({
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={24}
+        onContentSizeChange={(_w, h) => {
+          if (!restoreDoneRef.current && restoreRef.current > 0.05 && restoreRef.current < 0.95 && h > 0) {
+            restoreDoneRef.current = true;
+            scrollRef.current?.scrollTo({ y: restoreRef.current * h - 80, animated: false });
+          }
+        }}
       >
         <View style={styles.kickerRow}>
           <View style={[styles.kickerDot, { backgroundColor: feed?.color ?? palette.accent }]} />
@@ -1160,6 +1273,10 @@ const styles = StyleSheet.create({
   },
   markedText: {
     textDecorationLine: 'underline',
+  },
+  quoteText: {
+    borderLeftWidth: 2,
+    paddingLeft: 10,
   },
   translatedNote: {
     marginTop: space.sm,

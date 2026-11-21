@@ -45,6 +45,7 @@ type StoreValue = {
   notes: Note[];
   /** 当前自定义强调色，null = 跟随主题 */
   accentColor: string | null;
+  searchHistory: string[];
   dailyReports: DailyReport[];
   notifications: AppNotification[];
   plugins: Plugin[];
@@ -91,6 +92,9 @@ type StoreValue = {
   recordRefresh: () => void;
   setAutoHideTabBar: (value: boolean) => void;
   setAccentColor: (hex: string | null) => void;
+  setArticleProgress: (id: string, progress: number) => void;
+  addSearchHistory: (query: string) => void;
+  clearSearchHistory: () => void;
   setAiSummary: (value: boolean) => void;
   setAiConfig: (config: AiConfig) => void;
   refreshAll: () => Promise<void>;
@@ -203,6 +207,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           trash: stored.trash ?? [],
           usageStats: stored.usageStats ?? [],
           accentColor: stored.accentColor,
+          searchHistory: stored.searchHistory ?? [],
           noteCategories: stored.noteCategories ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
@@ -1082,6 +1087,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, accentColor: hex ?? undefined }));
   }, []);
 
+  const setArticleProgress = useCallback((id: string, progress: number) => {
+    setState((prev) => ({
+      ...prev,
+      articles: prev.articles.map((art) => (art.id === id ? { ...art, readProgress: progress } : art)),
+    }));
+  }, []);
+
+  const addSearchHistory = useCallback((query: string) => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return;
+    setState((prev) => ({
+      ...prev,
+      searchHistory: [trimmed, ...(prev.searchHistory ?? []).filter((q) => q !== trimmed)].slice(0, 6),
+    }));
+  }, []);
+
+  const clearSearchHistory = useCallback(() => {
+    setState((prev) => ({ ...prev, searchHistory: [] }));
+  }, []);
+
   const setAiSummary = useCallback((value: boolean) => {
     setState((prev) => ({ ...prev, aiSummary: value }));
   }, []);
@@ -1108,6 +1133,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       plugins: state.plugins ?? [],
       autoHideTabBar: state.autoHideTabBar ?? true,
       accentColor: state.accentColor ?? null,
+      searchHistory: state.searchHistory ?? [],
       aiSummary: state.aiSummary ?? false,
       aiConfig: state.aiConfig ?? EMPTY_AI,
       themeMode: state.themeMode,
@@ -1150,6 +1176,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       recordRefresh,
       setAutoHideTabBar,
       setAccentColor,
+      setArticleProgress,
+      addSearchHistory,
+      clearSearchHistory,
       setAiSummary,
       setAiConfig,
       refreshAll,
@@ -1195,6 +1224,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.notifyChannels,
       state.autoHideTabBar,
       state.accentColor,
+      state.searchHistory,
       state.aiSummary,
       state.aiConfig,
       state.themeMode,
@@ -1218,6 +1248,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       recordRefresh,
       setAutoHideTabBar,
       setAccentColor,
+      setArticleProgress,
+      addSearchHistory,
+      clearSearchHistory,
       setAiSummary,
       setAiConfig,
       state.readerFont,

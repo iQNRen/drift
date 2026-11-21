@@ -25,9 +25,11 @@ import type { Category, Feed } from '../types';
 
 export function FeedsScreen({
   onAddFeed,
+  onOpenFeed,
   onTabBarVisibility,
 }: {
   onAddFeed: () => void;
+  onOpenFeed?: (feedId: string) => void;
   onTabBarVisibility?: (hidden: boolean) => void;
 }) {
   const {
@@ -181,7 +183,7 @@ export function FeedsScreen({
     return (
       <Pressable
         onLongPress={() => openMoveFeed(feed)}
-        onPress={() => openMoveFeed(feed)}
+        onPress={() => onOpenFeed?.(feed.id)}
         delayLongPress={380}
         style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
       >

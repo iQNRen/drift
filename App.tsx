@@ -25,13 +25,17 @@ import { MeScreen } from './src/screens/MeScreen';
 import { SavedScreen } from './src/screens/SavedScreen';
 import { TimelineScreen } from './src/screens/TimelineScreen';
 import { StoreProvider, useStore } from './src/store';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { useWindowDimensions } from 'react-native';
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <I18nProvider>
         <StoreProvider>
-          <Root />
+          <ErrorBoundary>
+            <Root />
+          </ErrorBoundary>
         </StoreProvider>
       </I18nProvider>
     </SafeAreaProvider>
@@ -43,6 +47,7 @@ function Root() {
     palette,
     isDark,
     articles,
+    feeds,
     markArticleRead,
     ready,
     getSnapshot,
@@ -61,6 +66,7 @@ function Root() {
   const [agentVisible, setAgentVisible] = useState(false);
   const [dailyVisible, setDailyVisible] = useState(false);
   const [tabBarHidden, setTabBarHidden] = useState(false);
+  const [feedTimelineId, setFeedTimelineId] = useState<string | null>(null);
   const [fade] = useState(() => new Animated.Value(0));
   const autoSyncRunning = useRef(false);
   const lastAutoSync = useRef(0);
@@ -150,6 +156,14 @@ function Root() {
   );
 
   const unread = articles.filter((a) => !a.read).length;
+  // 宽屏（≥1024）：文章在右栏打开，列表保持可见
+  const { width } = useWindowDimensions();
+  const wide = width >= 1024;
+  const feedTimeline = feeds.find((f) => f.id === feedTimelineId);
+  const openFeedTimeline = useCallback((feedId: string) => {
+    setFeedTimelineId(feedId);
+    setTab('timeline');
+  }, []);
 
   const runAutoSync = useCallback(async () => {
     if (autoSyncRunning.current) return;
@@ -295,11 +309,14 @@ function Root() {
           onOpenAgent={() => setAgentVisible(true)}
           onOpenDaily={() => setDailyVisible(true)}
           onTabBarVisibility={handleTabBarVisibility}
+          feedFocus={feedTimeline ? { id: feedTimeline.id, title: feedTimeline.title } : null}
+          onCloseFeedFocus={() => setFeedTimelineId(null)}
         />
       ) : null}
       {tab === 'feeds' ? (
         <FeedsScreen
           onAddFeed={() => setAddVisible(true)}
+          onOpenFeed={openFeedTimeline}
           onTabBarVisibility={handleTabBarVisibility}
         />
       ) : null}
@@ -328,29 +345,39 @@ function Root() {
       {dailyVisible ? <DailyScreen visible onClose={() => setDailyVisible(false)} /> : null}
 
       {articleId ? (
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              opacity: fade,
-              transform: [
-                {
-                  translateY: fade.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [18, 0],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          {/* key=articleId：换文章时整个重挂，翻译/朗读状态天然复位 */}
-          <ArticleScreen
-            key={articleId}
-            articleId={articleId}
-            onClose={() => setArticleId(null)}
-          />
-        </Animated.View>
+        wide ? (
+          <View style={[styles.articlePane, { borderLeftColor: palette.border }]}>
+            <ArticleScreen
+              key={articleId}
+              articleId={articleId}
+              onClose={() => setArticleId(null)}
+            />
+          </View>
+        ) : (
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                opacity: fade,
+                transform: [
+                  {
+                    translateY: fade.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [18, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            {/* key=articleId：换文章时整个重挂，翻译/朗读状态天然复位 */}
+            <ArticleScreen
+              key={articleId}
+              articleId={articleId}
+              onClose={() => setArticleId(null)}
+            />
+          </Animated.View>
+        )
       ) : null}
 
       <AddFeedModal
@@ -376,5 +403,13 @@ function Root() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  articlePane: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: '56%',
+    borderLeftWidth: StyleSheet.hairlineWidth,
   },
 });

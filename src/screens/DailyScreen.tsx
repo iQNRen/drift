@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Linking,
   Pressable,
+  Share,
   ScrollView,
   StyleSheet,
   Text,
@@ -71,6 +72,20 @@ export function DailyScreen({
     Linking.openURL(url).catch(() => undefined);
   };
 
+  const shareReport = useCallback(async () => {
+    if (!report) return;
+    try {
+      await Share.share({ title: report.title, message: `${report.title}\n\n${report.content}` });
+    } catch {
+      try {
+        await navigator.clipboard?.writeText(`${report.title}\n\n${report.content}`);
+        showToast(t('daily.copied'));
+      } catch {
+        showToast(t('daily.shareFail'));
+      }
+    }
+  }, [report, showToast, t]);
+
   const regenerate = useCallback(async () => {
     setRegenerating(true);
     try {
@@ -137,6 +152,24 @@ export function DailyScreen({
                 {t('daily.todayUpdated', { n: total })}
               </Text>
             </View>
+            <View style={styles.overviewActions}>
+            <Pressable
+              onPress={shareReport}
+              accessibilityRole="button"
+              accessibilityLabel={t('daily.share')}
+              style={({ pressed }) => [
+                styles.regenerateBtn,
+                {
+                  backgroundColor: palette.surfaceAlt,
+                  opacity: regenerating ? 0.6 : pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="share-outline" size={13} color={palette.accent} />
+              <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '700' }}>
+                {t('daily.share')}
+              </Text>
+            </Pressable>
             <Pressable
               onPress={regenerate}
               disabled={regenerating}
@@ -161,6 +194,7 @@ export function DailyScreen({
                 </>
               )}
             </Pressable>
+            </View>
           </View>
         </View>
 
@@ -373,6 +407,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.md,
+  },
+  overviewActions: {
+    flexDirection: 'row',
+    gap: 8,
   },
   regenerateBtn: {
     flexDirection: 'row',

@@ -53,6 +53,15 @@ export function toParagraphs(html: string, baseUrl?: string): string {
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|section|article|li|h[1-6]|blockquote)>/gi, '\n\n')
+    // 引用块：整段前缀 ❝，阅读页渲染为引用样式
+    .replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, (_m, inner: string) => {
+      const text = decodeEntities(inner.replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+      return text ? `\n\n❝ ${text}\n\n` : '\n\n';
+    })
+    // 列表项：加圆点前缀
+    .replace(/<li[^>]*>/gi, '\n• ')
     // 保留正文图片：转成段落级标记，阅读页按标记渲染成图片块
     .replace(/<img[^>]*>/gi, (tag) => {
       const src = /src=["']([^"']+)["']/i.exec(tag)?.[1];
@@ -75,6 +84,13 @@ export function toParagraphs(html: string, baseUrl?: string): string {
       if (!src) return ' ';
       const url = baseUrl ? absoluteUrl(decodeEntities(src), baseUrl) : decodeEntities(src);
       return `\n\n[iframe:${url}]\n\n`;
+    })
+    // 保留正文链接：转成行内标记 [link:url|文字]，阅读页渲染为可点击链接
+    .replace(/<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href: string, inner: string) => {
+      const text = decodeEntities(inner.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+      if (!text) return ' ';
+      const url = baseUrl ? absoluteUrl(decodeEntities(href), baseUrl) : decodeEntities(href);
+      return `[link:${url}|${text}]`;
     })
     .replace(/<[^>]+>/g, '');
   const text = decodeEntities(cleaned).replace(/\r/g, '');

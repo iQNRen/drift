@@ -41,7 +41,7 @@ function chunkForSpeech(text: string, limit = 200): string[] {
 let webQueue: string[] = [];
 let webGeneration = 0;
 
-function speakWeb(text: string, lang: ReadingLang, onDone: () => void) {
+function speakWeb(text: string, lang: ReadingLang, rate: number, onDone: () => void) {
   const generation = ++webGeneration;
   webQueue = chunkForSpeech(text);
   const speakNext = () => {
@@ -53,7 +53,7 @@ function speakWeb(text: string, lang: ReadingLang, onDone: () => void) {
     }
     const utterance = new SpeechSynthesisUtterance(chunk);
     utterance.lang = lang;
-    utterance.rate = 1;
+    utterance.rate = rate;
     utterance.onend = () => speakNext();
     utterance.onerror = () => {
       if (generation === webGeneration) {
@@ -66,16 +66,20 @@ function speakWeb(text: string, lang: ReadingLang, onDone: () => void) {
   speakNext();
 }
 
-export function startSpeaking(text: string, onDone?: () => void): void {
+export function startSpeaking(
+  text: string,
+  opts?: { rate?: number; onDone?: () => void }
+): void {
   stopSpeaking();
   const lang = detectReadingLang(text);
-  const finished = () => onDone?.();
+  const rate = opts?.rate ?? 1;
+  const finished = () => opts?.onDone?.();
   if (Platform.OS === 'web') {
-    speakWeb(text, lang, finished);
+    speakWeb(text, lang, rate, finished);
   } else {
     Speech.speak(text, {
       language: lang,
-      rate: 1,
+      rate,
       pitch: 1,
       onDone: finished,
       onStopped: finished,
