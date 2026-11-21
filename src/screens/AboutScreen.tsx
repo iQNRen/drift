@@ -118,66 +118,6 @@ export function AboutScreen({
                 </Text>
               </View>
 
-              {/* 赞助：二维码扫码直达 + 链接按钮 */}
-              <View
-                style={[
-                  styles.supportCard,
-                  { backgroundColor: palette.accentSoft, borderColor: palette.border },
-                ]}
-              >
-                <View style={styles.supportHead}>
-                  <Ionicons name="heart" size={15} color={palette.accent} />
-                  <Text style={[styles.supportTitle, { color: palette.text }]}>
-                    {t('about.supportTitle')}
-                  </Text>
-                </View>
-                <Text style={[styles.supportDesc, { color: palette.textMuted }]}>
-                  {t('about.supportDesc')}
-                </Text>
-                <View style={styles.supportBody}>
-                  <View style={[styles.supportQrWrap, { backgroundColor: palette.surface }]}>
-                    <QRCode value={primarySupportUrl()} size={96} />
-                    <Text style={[styles.supportQrHint, { color: palette.textFaint }]}>
-                      {t('about.supportScan')}
-                    </Text>
-                  </View>
-                  <View style={styles.supportLinks}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => Linking.openURL(SUPPORT_LINKS.githubSponsors).catch(() => undefined)}
-                      style={({ pressed }) => [
-                        styles.supportBtn,
-                        { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
-                      ]}
-                    >
-                      <Ionicons name="logo-github" size={14} color={palette.accentText} />
-                      <Text style={{ color: palette.accentText, fontSize: 12, fontWeight: '700' }}>
-                        {t('about.supportGithub')}
-                      </Text>
-                    </Pressable>
-                    {SUPPORT_LINKS.afdian ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => Linking.openURL(SUPPORT_LINKS.afdian).catch(() => undefined)}
-                        style={({ pressed }) => [
-                          styles.supportBtn,
-                          {
-                            backgroundColor: palette.surface,
-                            borderColor: palette.border,
-                            opacity: pressed ? 0.8 : 1,
-                          },
-                        ]}
-                      >
-                        <Ionicons name="heart-outline" size={14} color={palette.text} />
-                        <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
-                          {t('about.supportAfdian')}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                </View>
-              </View>
-
               {/* 信息行 */}
               <View
                 style={[styles.group, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
@@ -215,6 +155,57 @@ export function AboutScreen({
                   }}
                   valueColor={palette.accent}
                 />
+              </View>
+
+              {/* 赞助：页面底部居中，克制的样式 */}
+              <View style={[styles.supportWrap, { borderTopColor: palette.border }]}>
+                <View style={[styles.supportAvatar, { backgroundColor: palette.accentSoft }]}>
+                  <Ionicons name="heart" size={18} color={palette.accent} />
+                </View>
+                <Text style={[styles.supportTitle, { color: palette.text }]}>
+                  {t('about.supportTitle')}
+                </Text>
+                <Text style={[styles.supportDesc, { color: palette.textMuted }]}>
+                  {t('about.supportDesc')}
+                </Text>
+                <View style={[styles.supportQrWrap, { backgroundColor: palette.surface }]}>
+                  <QRCode value={primarySupportUrl()} size={88} />
+                  <Text style={[styles.supportQrHint, { color: palette.textFaint }]}>
+                    {t('about.supportScan')}
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => Linking.openURL(SUPPORT_LINKS.githubSponsors).catch(() => undefined)}
+                  style={({ pressed }) => [
+                    styles.supportBtn,
+                    { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
+                  ]}
+                >
+                  <Ionicons name="logo-github" size={14} color={palette.accentText} />
+                  <Text style={{ color: palette.accentText, fontSize: 12, fontWeight: '700' }}>
+                    {t('about.supportGithub')}
+                  </Text>
+                </Pressable>
+                {SUPPORT_LINKS.afdian ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => Linking.openURL(SUPPORT_LINKS.afdian).catch(() => undefined)}
+                    style={({ pressed }) => [
+                      styles.supportBtnGhost,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: palette.border,
+                        opacity: pressed ? 0.8 : 1,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="heart-outline" size={14} color={palette.text} />
+                    <Text style={{ color: palette.text, fontSize: 12, fontWeight: '700' }}>
+                      {t('about.supportAfdian')}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
 
               <Text style={[styles.footer, { color: palette.textFaint }]}>
@@ -310,50 +301,56 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     textAlign: 'center',
   },
-  supportCard: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: space.lg,
-    gap: space.md,
-  },
-  supportHead: {
-    flexDirection: 'row',
+  supportWrap: {
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
+    marginTop: space.lg,
+    paddingTop: space.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+
+  },
+  supportAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   supportTitle: {
     fontSize: 14,
     fontWeight: '800',
   },
   supportDesc: {
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  supportBody: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
+    fontSize: 11.5,
+    textAlign: 'center',
   },
   supportQrWrap: {
     alignItems: 'center',
-    padding: 10,
+    padding: 8,
     borderRadius: radius.md,
-    gap: 6,
+    gap: 4,
   },
   supportQrHint: {
     fontSize: 9.5,
-  },
-  supportLinks: {
-    flex: 1,
-    gap: 8,
   },
   supportBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 16,
     paddingVertical: 9,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
+  },
+  supportBtnGhost: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   versionChip: {
     paddingHorizontal: 12,
