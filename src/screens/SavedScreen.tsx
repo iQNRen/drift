@@ -24,9 +24,9 @@ import { useI18n } from '../lib/i18n';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
-import type { Article, Note, TrashItem } from '../types';
+import type { Article, Note } from '../types';
 
-type SavedTab = 'starred' | 'notes' | 'trash';
+type SavedTab = 'starred' | 'notes';
 
 export function SavedScreen({
   onOpenArticle,
@@ -44,10 +44,8 @@ export function SavedScreen({
     categories,
     palette,
     toggleRead,
-    trash,
     moveArticleToTrash,
     removeNoteToTrash,
-    clearTrash,
     toggleArchiveArticle,
     toggleArchiveNote,
     noteCategories,
@@ -113,9 +111,7 @@ export function SavedScreen({
   };
 
   const subtitle =
-    tab === 'trash'
-      ? t('saved.subtitleTrash', { n: trash.length })
-      : view === 'archived'
+    view === 'archived'
         ? tab === 'notes'
           ? t('saved.archivedNotes', { n: notesArchived.length })
           : t('saved.archivedArticles', { n: savedArchived.length })
@@ -125,7 +121,7 @@ export function SavedScreen({
             ? t('saved.subtitleArticles', { n: savedActive.length })
             : t('saved.subtitleEmpty');
 
-  const data = tab === 'trash' ? trash : tab === 'notes' ? notesFiltered : saved;
+  const data = tab === 'notes' ? notesFiltered : saved;
 
   const archivedCount = tab === 'notes' ? notesArchived.length : savedArchived.length;
 
@@ -138,27 +134,9 @@ export function SavedScreen({
     showToast(t('saved.categoryCreated'));
   };
 
-  const confirmClearTrash = () => {
-    Alert.alert(
-      t('saved.clearTrashConfirmTitle'),
-      t('saved.clearTrashConfirm', { n: trash.length }),
-      [
-        { text: t('saved.clearTrashCancel'), style: 'cancel' },
-        {
-          text: t('saved.clearTrash'),
-          style: 'destructive',
-          onPress: () => {
-            clearTrash();
-            showToast(t('saved.clearTrashOk'));
-          },
-        },
-      ]
-    );
-  };
-
   return (
     <>
-    <FlatList<Article | Note | TrashItem>
+    <FlatList<Article | Note>
       data={data}
       keyExtractor={(item) => item.id}
       {...webPull.scrollProps}
@@ -189,8 +167,7 @@ export function SavedScreen({
             subtitle={subtitle}
             right={
               <View style={styles.headerRightRow}>
-                {tab !== 'trash' ? (
-                  <Tip label={t('saved.viewArchived')}>
+                <Tip label={t('saved.viewArchived')}>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityState={{ selected: view === 'archived' }}
@@ -220,22 +197,6 @@ export function SavedScreen({
                       ) : null}
                     </Pressable>
                   </Tip>
-                ) : null}
-                {tab === 'trash' && trash.length > 0 ? (
-                  <Tip label={t('saved.clearTrash')}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t('saved.clearTrash')}
-                      onPress={confirmClearTrash}
-                      style={({ pressed }) => [styles.headerClearBtn, { opacity: pressed ? 0.6 : 1 }]}
-                    >
-                      <Ionicons name="trash-bin-outline" size={15} color={palette.danger} />
-                      <Text style={[styles.headerClearText, { color: palette.danger }]}>
-                        {t('saved.clearTrash')}
-                      </Text>
-                    </Pressable>
-                  </Tip>
-                ) : null}
               </View>
             }
           />
@@ -244,7 +205,6 @@ export function SavedScreen({
               [
                 ['starred', `${t('saved.tabStarred')} ${saved.length}`],
                 ['notes', `${t('saved.tabNotes')} ${notes.length}`],
-                ['trash', `${t('saved.tabTrash')} ${trash.length}`],
               ] as [SavedTab, string][]
             ).map(([key, label]) => {
               const active = tab === key;
@@ -355,9 +315,6 @@ export function SavedScreen({
         </View>
       }
       renderItem={({ item }) => {
-        if (tab === 'trash') {
-          return <TrashRow item={item as TrashItem} />;
-        }
         if ('text' in item) {
           const note = item as Note;
           const noteCat = note.categoryId ? noteCatById.get(note.categoryId) : undefined;
@@ -459,13 +416,7 @@ export function SavedScreen({
       }}
       ItemSeparatorComponent={() => <View style={{ height: space.sm + 2 }} />}
       ListEmptyComponent={
-        tab === 'trash' ? (
-          <EmptyState
-            glyph="🗑"
-            title={t('saved.trashEmpty')}
-            description={t('saved.trashEmptyDesc')}
-          />
-        ) : view === 'archived' ? (
+        view === 'archived' ? (
           <EmptyState
             glyph="📦"
             title={t('saved.emptyArchived')}
@@ -622,72 +573,6 @@ function CatChip({
   );
 }
 
-/** 回收站单行：类型标识 + 内容 + 恢复/彻底删除 */
-function TrashRow({ item }: { item: TrashItem }) {
-  const { palette, restoreTrash, purgeTrash, showToast } = useStore();
-  const { t } = useI18n();
-  const isArticle = item.kind === 'article';
-  const title = isArticle ? item.article?.title ?? '' : item.note?.text ?? '';
-  const meta = isArticle
-    ? item.article?.summary || t('saved.trashKindArticle')
-    : `${t('saved.trashKindNote')} · ${item.note?.articleTitle ?? ''}`;
-
-  return (
-    <View style={[styles.trashCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-      <View style={{ flex: 1, gap: 3 }}>
-        <View style={styles.trashTitleRow}>
-          <Ionicons
-            name={isArticle ? 'star-outline' : 'create-outline'}
-            size={13}
-            color={palette.accent}
-          />
-          <Text numberOfLines={2} style={[styles.trashTitle, { color: palette.text }]}>
-            {title}
-          </Text>
-        </View>
-        <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 11.5 }}>
-          {meta}
-        </Text>
-        <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>
-          {relativeTime(item.deletedAt)}
-        </Text>
-      </View>
-      <View style={styles.trashActions}>
-        <Pressable
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t('saved.restore')}
-          onPress={() => {
-            restoreTrash(item.id);
-            showToast(t('saved.restoreOk'));
-          }}
-          style={({ pressed }) => [
-            styles.trashBtn,
-            { borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          <Ionicons name="refresh-outline" size={15} color={palette.accent} />
-        </Pressable>
-        <Pressable
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t('saved.purge')}
-          onPress={() => {
-            purgeTrash(item.id);
-            showToast(t('saved.purgeOk'));
-          }}
-          style={({ pressed }) => [
-            styles.trashBtn,
-            { borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
-          ]}
-        >
-          <Ionicons name="trash-outline" size={15} color={palette.danger} />
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   cardWrap: {
     paddingHorizontal: space.xl,
@@ -716,39 +601,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 7,
     borderRadius: radius.pill,
-  },
-  trashCard: {
-    marginHorizontal: space.xl,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  trashTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-  },
-  trashTitle: {
-    fontSize: 13.5,
-    lineHeight: 19,
-    fontWeight: '600',
-    flex: 1,
-  },
-  trashActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  trashBtn: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   headerRightRow: {
     flexDirection: 'row',

@@ -34,6 +34,7 @@ const zh = {
   'me.summary.feeds': '{n} 个订阅源',
   'me.summary.read': '已读 {n}',
   'me.summary.unread': '未读 {n}',
+  'me.trashDetail': '已删除的文章与笔记，可恢复',
   'me.settingsDetail': '外观、数据、通知与更多偏好',
   'me.migrateDetail': '扫码或生成二维码，换设备迁移订阅',
 
@@ -702,6 +703,7 @@ const en: Record<I18nKey, string> = {
   'me.summary.feeds': '{n} feeds',
   'me.summary.read': '{n} read',
   'me.summary.unread': '{n} unread',
+  'me.trashDetail': 'Deleted articles & notes, restorable',
   'me.settingsDetail': 'Appearance, data, notifications & more',
   'me.migrateDetail': 'Scan or generate a QR to migrate subscriptions',
 

@@ -13,6 +13,7 @@ import { AboutScreen } from './AboutScreen';
 import { FeedbackScreen } from './FeedbackScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { StatsScreen } from './StatsScreen';
+import { TrashScreen } from './TrashScreen';
 
 export function MeScreen({
   onAddFeed,
@@ -21,11 +22,12 @@ export function MeScreen({
   onAddFeed: () => void;
   onTabBarVisibility?: (hidden: boolean) => void;
 }) {
-  const { palette, articles, feeds, categories, notes, usageStats } = useStore();
+  const { palette, articles, feeds, categories, notes, usageStats, trash } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
@@ -196,6 +198,25 @@ export function MeScreen({
           <View style={[styles.divider, { backgroundColor: palette.border }]} />
           <Pressable
             accessibilityRole="button"
+            onPress={() => setTrashOpen(true)}
+            style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <View style={[styles.rowIcon, { backgroundColor: palette.surfaceAlt }]}>
+              <Ionicons name="trash-outline" size={16} color={palette.accent} />
+            </View>
+            <View style={styles.rowMain}>
+              <Text style={[styles.rowTitle, { color: palette.text }]}>
+                {t('saved.tabTrash')}
+              </Text>
+              <Text style={[styles.rowDetail, { color: palette.textMuted }]}>
+                {t('me.trashDetail', { n: trash.length })}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
+          </Pressable>
+          <View style={[styles.divider, { backgroundColor: palette.border }]} />
+          <Pressable
+            accessibilityRole="button"
             onPress={() => setSettingsOpen(true)}
             style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
           >
@@ -239,6 +260,11 @@ export function MeScreen({
       {statsOpen ? (
         <FullScreenModal visible onClose={() => setStatsOpen(false)}>
           <StatsScreen visible onClose={() => setStatsOpen(false)} />
+        </FullScreenModal>
+      ) : null}
+      {trashOpen ? (
+        <FullScreenModal visible onClose={() => setTrashOpen(false)}>
+          <TrashScreen visible onClose={() => setTrashOpen(false)} />
         </FullScreenModal>
       ) : null}
       {aboutOpen ? (
