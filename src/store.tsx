@@ -47,6 +47,7 @@ type StoreValue = {
   accentColor: string | null;
   searchHistory: string[];
   avatar: Avatar | null;
+  userName: string | null;
   dailyReports: DailyReport[];
   notifications: AppNotification[];
   plugins: Plugin[];
@@ -95,6 +96,7 @@ type StoreValue = {
   setAccentColor: (hex: string | null) => void;
   setArticleProgress: (id: string, progress: number) => void;
   setAvatar: (avatar: Avatar | null) => void;
+  setUserName: (name: string | null) => void;
   addSearchHistory: (query: string) => void;
   clearSearchHistory: () => void;
   setAiSummary: (value: boolean) => void;
@@ -211,6 +213,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           accentColor: stored.accentColor,
           searchHistory: stored.searchHistory ?? [],
           avatar: stored.avatar ?? null,
+          userName: stored.userName ?? undefined,
           noteCategories: stored.noteCategories ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
@@ -641,6 +644,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       aiConfig: payload.aiConfig ?? prev.aiConfig ?? EMPTY_AI,
       accentColor: payload.accentColor ?? prev.accentColor ?? undefined,
       avatar: payload.avatar ?? prev.avatar ?? null,
+      userName: payload.userName ?? prev.userName ?? undefined,
       searchHistory: Array.isArray(payload.searchHistory) ? payload.searchHistory : prev.searchHistory ?? [],
       noteCategories: Array.isArray(payload.noteCategories) ? payload.noteCategories : prev.noteCategories ?? [],
       trash: Array.isArray(payload.trash) ? payload.trash : prev.trash ?? [],
@@ -895,6 +899,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       aiConfig: current.aiConfig ?? EMPTY_AI,
       accentColor: current.accentColor ?? null,
       avatar: current.avatar ?? null,
+      userName: current.userName ?? undefined,
       searchHistory: current.searchHistory ?? [],
       noteCategories: current.noteCategories ?? [],
       trash: current.trash ?? [],
@@ -1119,6 +1124,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, avatar: avatar ?? undefined }));
   }, []);
 
+  // 名字留空 = 恢复默认展示（头像下标题回落到画像语/应用名）
+  const setUserName = useCallback((name: string | null) => {
+    setState((prev) => ({ ...prev, userName: name?.trim() || undefined }));
+  }, []);
+
   const addSearchHistory = useCallback((query: string) => {
     const trimmed = query.trim();
     if (trimmed.length < 2) return;
@@ -1159,6 +1169,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       autoHideTabBar: state.autoHideTabBar ?? true,
       accentColor: state.accentColor ?? null,
       avatar: state.avatar ?? null,
+      userName: state.userName ?? null,
       searchHistory: state.searchHistory ?? [],
       aiSummary: state.aiSummary ?? false,
       aiConfig: state.aiConfig ?? EMPTY_AI,
@@ -1204,6 +1215,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setAccentColor,
       setArticleProgress,
       setAvatar,
+      setUserName,
       addSearchHistory,
       clearSearchHistory,
       setAiSummary,
@@ -1251,6 +1263,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       state.notifyChannels,
       state.autoHideTabBar,
       state.accentColor,
+      state.avatar,
+      state.userName,
       state.searchHistory,
       state.aiSummary,
       state.aiConfig,
@@ -1277,6 +1291,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setAccentColor,
       setArticleProgress,
       setAvatar,
+      setUserName,
       addSearchHistory,
       clearSearchHistory,
       setAiSummary,

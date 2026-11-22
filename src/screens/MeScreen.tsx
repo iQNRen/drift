@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
@@ -36,6 +45,8 @@ export function MeScreen({
     trash,
     avatar,
     setAvatar,
+    userName,
+    setUserName,
     showToast,
   } = useStore();
   const { t } = useI18n();
@@ -48,6 +59,7 @@ export function MeScreen({
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [avatarDraft, setAvatarDraft] = useState<Avatar | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
 
   const AVATAR_COLORS = FEED_COLORS;
@@ -57,10 +69,11 @@ export function MeScreen({
     '🌵', '🌻', '🍩', '🛸', '🧩', '✍️', '🫶', '✨',
   ];
 
-  const saveAvatar = () => {
+  const saveProfile = () => {
     if (avatarDraft) setAvatar({ emoji: avatarDraft.emoji, color: avatarDraft.color });
+    setUserName(nameDraft);
     setAvatarPickerOpen(false);
-    showToast(t('me.avatarSaved'));
+    showToast(t('me.profileSaved'));
   };
 
   // 分享给朋友：系统分享优先，web 不支持时退回剪贴板
@@ -184,11 +197,15 @@ export function MeScreen({
           }
         />
 
-        {/* 阅读身份卡：画像即身份；点按看完整统计 */}
+        {/* 阅读身份卡：点按进入资料编辑（头像/名字），统计走下方入口 */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('stats.title')}
-          onPress={() => setStatsOpen(true)}
+          accessibilityLabel={t('me.profileEdit')}
+          onPress={() => {
+            setAvatarDraft(avatar);
+            setNameDraft(userName ?? '');
+            setAvatarPickerOpen(true);
+          }}
           style={({ pressed }) => [
             styles.profile,
             {
@@ -228,13 +245,13 @@ export function MeScreen({
           </View>
           <View style={{ flex: 1, gap: 5 }}>
             <Text numberOfLines={1} style={[styles.personaTitle, { color: palette.text }]}>
-              {persona.enough
+              {userName?.trim() || (persona.enough
                 ? [
                     t(`stats.personaTime.${persona.timeKey}`),
                     persona.topic ?? t('stats.personaTopicGeneral'),
                     t(`stats.personaDepth.${persona.depthKey}`),
                   ].join(' · ')
-                : appName}
+                : appName)}
             </Text>
             <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 12 }}>
               {persona.enough ? summaryParts.join(' · ') : t('me.tagline')}
@@ -422,8 +439,16 @@ export function MeScreen({
               onPress={() => undefined}
             >
               <Text style={[styles.pickerTitle, { color: palette.text }]}>
-                {t('me.avatarTitle')}
+                {t('me.profileTitle')}
               </Text>
+              <TextInput
+                value={nameDraft}
+                onChangeText={setNameDraft}
+                placeholder={t('me.namePlaceholder')}
+                placeholderTextColor={palette.textFaint}
+                maxLength={16}
+                style={[styles.nameInput, { color: palette.text, backgroundColor: palette.surfaceAlt }]}
+              />
               <View
                 style={[
                   styles.pickerPreview,
@@ -490,7 +515,7 @@ export function MeScreen({
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={saveAvatar}
+                  onPress={saveProfile}
                   style={({ pressed }) => [
                     styles.pickerSaveBtn,
                     { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
@@ -582,6 +607,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     padding: space.lg,
     gap: space.md,
+  },
+  nameInput: {
+    height: 38,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    fontSize: 13,
   },
   pickerTitle: {
     fontSize: 14,

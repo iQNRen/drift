@@ -45,6 +45,10 @@ const zh = {
   'me.shareCopied': '已复制到剪贴板',
   'me.shareFail': '分享失败，请稍后再试',
   'me.avatarClear': '恢复默认',
+  'me.profileTitle': '个人资料',
+  'me.profileEdit': '编辑个人资料',
+  'me.namePlaceholder': '设置一个名字',
+  'me.profileSaved': '资料已更新',
   'me.settingsDetail': '外观、数据、通知与更多偏好',
   'me.migrateDetail': '扫码或生成二维码，换设备迁移订阅',
 
@@ -739,6 +743,10 @@ const en: Record<I18nKey, string> = {
   'me.shareCopied': 'Copied to clipboard',
   'me.shareFail': 'Share failed, try later',
   'me.avatarClear': 'Reset',
+  'me.profileTitle': 'Profile',
+  'me.profileEdit': 'Edit profile',
+  'me.namePlaceholder': 'Set a name',
+  'me.profileSaved': 'Profile updated',
   'me.settingsDetail': 'Appearance, data, notifications & more',
   'me.migrateDetail': 'Scan or generate a QR to migrate subscriptions',
 

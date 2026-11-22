@@ -191,6 +191,8 @@ export type AppState = {
   searchHistory?: string[];
   /** 自定义头像（emoji + 底色），null = 画像图标 */
   avatar?: Avatar | null;
+  /** 自定义名字（覆盖身份卡标题） */
+  userName?: string;
   /** 是否开启 AI 总结（文章要点由 AI 生成，失败回退本地） */
   aiSummary?: boolean;
   /** 第三方 OpenAI 兼容 AI 服务配置；未配置则用内置免费端点 */

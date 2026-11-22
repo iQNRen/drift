@@ -36,6 +36,7 @@ export type BackupPayload = {
   aiConfig?: AiConfig;
   accentColor?: string | null;
   avatar?: Avatar | null;
+  userName?: string;
   searchHistory?: string[];
   noteCategories?: Category[];
   trash?: TrashItem[];
