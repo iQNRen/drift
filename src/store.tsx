@@ -29,7 +29,7 @@ import {
   type Palette,
   type ThemeMode,
 } from './theme';
-import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Category, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem, UsageStat } from './types';
+import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Avatar, Category, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem, UsageStat } from './types';
 
 const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
 
@@ -46,6 +46,7 @@ type StoreValue = {
   /** 当前自定义强调色，null = 跟随主题 */
   accentColor: string | null;
   searchHistory: string[];
+  avatar: Avatar | null;
   dailyReports: DailyReport[];
   notifications: AppNotification[];
   plugins: Plugin[];
@@ -93,6 +94,7 @@ type StoreValue = {
   setAutoHideTabBar: (value: boolean) => void;
   setAccentColor: (hex: string | null) => void;
   setArticleProgress: (id: string, progress: number) => void;
+  setAvatar: (avatar: Avatar | null) => void;
   addSearchHistory: (query: string) => void;
   clearSearchHistory: () => void;
   setAiSummary: (value: boolean) => void;
@@ -208,6 +210,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           usageStats: stored.usageStats ?? [],
           accentColor: stored.accentColor,
           searchHistory: stored.searchHistory ?? [],
+          avatar: stored.avatar ?? null,
           noteCategories: stored.noteCategories ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
@@ -636,6 +639,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       autoHideTabBar: payload.autoHideTabBar ?? prev.autoHideTabBar ?? true,
       aiSummary: payload.aiSummary ?? prev.aiSummary ?? false,
       aiConfig: payload.aiConfig ?? prev.aiConfig ?? EMPTY_AI,
+      accentColor: payload.accentColor ?? prev.accentColor ?? undefined,
+      avatar: payload.avatar ?? prev.avatar ?? null,
+      searchHistory: Array.isArray(payload.searchHistory) ? payload.searchHistory : prev.searchHistory ?? [],
+      noteCategories: Array.isArray(payload.noteCategories) ? payload.noteCategories : prev.noteCategories ?? [],
+      trash: Array.isArray(payload.trash) ? payload.trash : prev.trash ?? [],
+      plugins: Array.isArray(payload.plugins) ? payload.plugins : prev.plugins ?? [],
+      notifyChannels: Array.isArray(payload.notifyChannels) ? payload.notifyChannels : prev.notifyChannels ?? [],
+      dailyReports: Array.isArray(payload.dailyReports) ? payload.dailyReports : prev.dailyReports ?? [],
+      agentSessions: Array.isArray(payload.agentSessions) ? payload.agentSessions : prev.agentSessions ?? [],
       notes,
       deletedFeedUrls: Array.isArray(payload.deletedFeedUrls)
         ? payload.deletedFeedUrls
@@ -881,6 +893,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       autoHideTabBar: current.autoHideTabBar ?? true,
       aiSummary: current.aiSummary ?? false,
       aiConfig: current.aiConfig ?? EMPTY_AI,
+      accentColor: current.accentColor ?? null,
+      avatar: current.avatar ?? null,
+      searchHistory: current.searchHistory ?? [],
+      noteCategories: current.noteCategories ?? [],
+      trash: current.trash ?? [],
+      plugins: current.plugins ?? [],
+      notifyChannels: current.notifyChannels ?? [],
+      dailyReports: current.dailyReports ?? [],
+      agentSessions: current.agentSessions ?? [],
       deletedFeedUrls: current.deletedFeedUrls,
     };
   }, []);
@@ -1094,6 +1115,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const setAvatar = useCallback((avatar: Avatar | null) => {
+    setState((prev) => ({ ...prev, avatar: avatar ?? undefined }));
+  }, []);
+
   const addSearchHistory = useCallback((query: string) => {
     const trimmed = query.trim();
     if (trimmed.length < 2) return;
@@ -1133,6 +1158,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       plugins: state.plugins ?? [],
       autoHideTabBar: state.autoHideTabBar ?? true,
       accentColor: state.accentColor ?? null,
+      avatar: state.avatar ?? null,
       searchHistory: state.searchHistory ?? [],
       aiSummary: state.aiSummary ?? false,
       aiConfig: state.aiConfig ?? EMPTY_AI,
@@ -1177,6 +1203,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setAutoHideTabBar,
       setAccentColor,
       setArticleProgress,
+      setAvatar,
       addSearchHistory,
       clearSearchHistory,
       setAiSummary,
@@ -1249,6 +1276,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setAutoHideTabBar,
       setAccentColor,
       setArticleProgress,
+      setAvatar,
       addSearchHistory,
       clearSearchHistory,
       setAiSummary,

@@ -1,4 +1,17 @@
-import type { AiConfig, Article, Category, Feed, Note, ReaderFont } from '../types';
+import type {
+  AgentChatSession,
+  AiConfig,
+  Article,
+  Avatar,
+  Category,
+  DailyReport,
+  Feed,
+  Note,
+  NotifyChannelConfig,
+  Plugin,
+  ReaderFont,
+  TrashItem,
+} from '../types';
 
 export type WebDavConfig = {
   baseUrl: string;
@@ -21,6 +34,15 @@ export type BackupPayload = {
   autoHideTabBar?: boolean;
   aiSummary?: boolean;
   aiConfig?: AiConfig;
+  accentColor?: string | null;
+  avatar?: Avatar | null;
+  searchHistory?: string[];
+  noteCategories?: Category[];
+  trash?: TrashItem[];
+  plugins?: Plugin[];
+  notifyChannels?: NotifyChannelConfig[];
+  dailyReports?: DailyReport[];
+  agentSessions?: AgentChatSession[];
   deletedFeedUrls: string[];
 };
 
@@ -95,6 +117,18 @@ export function joinUrl(baseUrl: string, path: string): string {
 
 function feedKey(url: string): string {
   return url.trim().replace(/\/+$/, '').toLowerCase();
+}
+
+function unionByKey<T>(local: T[] | undefined, remote: T[] | undefined, keyOf: (item: T) => string): T[] {
+  const byKey = new Map<string, T>();
+  for (const item of [...(local ?? []), ...(remote ?? [])]) {
+    if (!item) continue;
+    const k = keyOf(item);
+    if (!k) continue;
+    const existing = byKey.get(k);
+    if (!existing) byKey.set(k, item);
+  }
+  return [...byKey.values()];
 }
 
 export function mergeBackup(local: BackupPayload, remote: BackupPayload): BackupPayload {
@@ -178,6 +212,15 @@ export function mergeBackup(local: BackupPayload, remote: BackupPayload): Backup
     autoHideTabBar: local.autoHideTabBar ?? remote.autoHideTabBar,
     aiSummary: local.aiSummary ?? remote.aiSummary,
     aiConfig: local.aiConfig ?? remote.aiConfig,
+    accentColor: remote.accentColor ?? local.accentColor ?? null,
+    avatar: remote.avatar ?? local.avatar ?? null,
+    searchHistory: [...new Set([...(remote.searchHistory ?? []), ...(local.searchHistory ?? [])])].slice(0, 6),
+    noteCategories: unionByKey<Category>(local.noteCategories, remote.noteCategories, (c) => c.id),
+    trash: unionByKey<TrashItem>(local.trash, remote.trash, (t) => t.id),
+    plugins: unionByKey<Plugin>(local.plugins, remote.plugins, (p) => p.id),
+    notifyChannels: unionByKey<NotifyChannelConfig>(local.notifyChannels, remote.notifyChannels, (c) => c.channel),
+    dailyReports: unionByKey<DailyReport>(local.dailyReports, remote.dailyReports, (r) => r.id),
+    agentSessions: unionByKey<AgentChatSession>(local.agentSessions, remote.agentSessions, (s) => s.id),
     deletedFeedUrls: [...tombstones],
   };
 }

@@ -35,6 +35,11 @@ const zh = {
   'me.summary.read': '已读 {n}',
   'me.summary.unread': '未读 {n}',
   'me.trashDetail': '已删除的文章与笔记，可恢复',
+  'me.avatarTitle': '自定义头像',
+  'me.avatarEdit': '更换头像',
+  'me.avatarSaved': '头像已更新',
+  'me.avatarResetOk': '已恢复默认头像',
+  'me.avatarClear': '恢复默认',
   'me.settingsDetail': '外观、数据、通知与更多偏好',
   'me.migrateDetail': '扫码或生成二维码，换设备迁移订阅',
 
@@ -719,6 +724,11 @@ const en: Record<I18nKey, string> = {
   'me.summary.read': '{n} read',
   'me.summary.unread': '{n} unread',
   'me.trashDetail': 'Deleted articles & notes, restorable',
+  'me.avatarTitle': 'Customize avatar',
+  'me.avatarEdit': 'Change avatar',
+  'me.avatarSaved': 'Avatar updated',
+  'me.avatarResetOk': 'Avatar reset',
+  'me.avatarClear': 'Reset',
   'me.settingsDetail': 'Appearance, data, notifications & more',
   'me.migrateDetail': 'Scan or generate a QR to migrate subscriptions',
 

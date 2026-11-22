@@ -9,7 +9,8 @@ import { useI18n } from '../lib/i18n';
 import { computePersona, computeStreak } from '../lib/persona';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
-import { radius, space } from '../theme';
+import { FEED_COLORS, radius, space } from '../theme';
+import type { Avatar } from '../types';
 import { AboutScreen } from './AboutScreen';
 import { FeedbackScreen } from './FeedbackScreen';
 import { SettingsScreen } from './SettingsScreen';
@@ -24,7 +25,18 @@ export function MeScreen({
   onAddFeed: () => void;
   onTabBarVisibility?: (hidden: boolean) => void;
 }) {
-  const { palette, articles, feeds, categories, notes, usageStats, trash } = useStore();
+  const {
+    palette,
+    articles,
+    feeds,
+    categories,
+    notes,
+    usageStats,
+    trash,
+    avatar,
+    setAvatar,
+    showToast,
+  } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -33,7 +45,22 @@ export function MeScreen({
   const [trashOpen, setTrashOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [avatarDraft, setAvatarDraft] = useState<Avatar | null>(null);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
+
+  const AVATAR_COLORS = FEED_COLORS;
+  const EMOJI_CHOICES = [
+    '📖', '📰', '🚀', '🌙', '☕', '🎮', '🎨', '🧠',
+    '💻', '🎧', '🌏', '🍀', '⚡', '🔥', '🦊', '🐳',
+    '🌵', '🌻', '🍩', '🛸', '🧩', '✍️', '🫶', '✨',
+  ];
+
+  const saveAvatar = () => {
+    if (avatarDraft) setAvatar({ emoji: avatarDraft.emoji, color: avatarDraft.color });
+    setAvatarPickerOpen(false);
+    showToast(t('me.avatarSaved'));
+  };
 
   // 设置/关于/回收站/反馈为页内页面（非 tabbar 页）：打开时隐藏标签栏，关闭后恢复
   useEffect(() => {
@@ -155,12 +182,33 @@ export function MeScreen({
             },
           ]}
         >
-          <View style={[styles.avatar, { backgroundColor: palette.accentSoft }]}>
-            <Ionicons
-              name={personaIcon as keyof typeof Ionicons.glyphMap}
-              size={26}
-              color={palette.accent}
-            />
+          <View>
+            <View style={[styles.avatar, { backgroundColor: avatar?.color ?? palette.accentSoft }]}>
+              {avatar ? (
+                <Text style={{ fontSize: 26 }}>{avatar.emoji}</Text>
+              ) : (
+                <Ionicons
+                  name={personaIcon as keyof typeof Ionicons.glyphMap}
+                  size={26}
+                  color={palette.accent}
+                />
+              )}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('me.avatarEdit')}
+              onPress={() => setAvatarPickerOpen(true)}
+              style={({ pressed }) => [
+                styles.avatarEditBadge,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  opacity: pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="pencil" size={10} color={palette.text} />
+            </Pressable>
           </View>
           <View style={{ flex: 1, gap: 5 }}>
             <Text numberOfLines={1} style={[styles.personaTitle, { color: palette.text }]}>
@@ -316,6 +364,101 @@ export function MeScreen({
           <FeedbackScreen visible onClose={() => setFeedbackOpen(false)} />
         </View>
       ) : null}
+
+      {avatarPickerOpen ? (
+        <Modal transparent animationType="fade" onRequestClose={() => setAvatarPickerOpen(false)}>
+          <Pressable
+            style={styles.pickerDim}
+            onPress={() => setAvatarPickerOpen(false)}
+          >
+            <Pressable
+              style={[styles.pickerCard, { backgroundColor: palette.surface }]}
+              onPress={() => undefined}
+            >
+              <Text style={[styles.pickerTitle, { color: palette.text }]}>
+                {t('me.avatarTitle')}
+              </Text>
+              <View
+                style={[
+                  styles.pickerPreview,
+                  { backgroundColor: avatarDraft?.color ?? palette.accentSoft },
+                ]}
+              >
+                <Text style={{ fontSize: 30 }}>
+                  {avatarDraft?.emoji ?? avatar?.emoji ?? '👤'}
+                </Text>
+              </View>
+              <View style={styles.emojiGrid}>
+                {EMOJI_CHOICES.map((emoji) => (
+                  <Pressable
+                    key={emoji}
+                    accessibilityRole="button"
+                    accessibilityLabel={emoji}
+                    onPress={() =>
+                      setAvatarDraft({ emoji, color: avatarDraft?.color ?? AVATAR_COLORS[0] })
+                    }
+                    style={[
+                      styles.emojiCell,
+                      avatarDraft?.emoji === emoji && { backgroundColor: palette.accentSoft },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 18 }}>{emoji}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <View style={styles.colorRow}>
+                {AVATAR_COLORS.map((color) => (
+                  <Pressable
+                    key={color}
+                    accessibilityRole="button"
+                    accessibilityLabel={color}
+                    onPress={() =>
+                      setAvatarDraft((prev) => ({
+                        emoji: prev?.emoji ?? '📖',
+                        color,
+                      }))
+                    }
+                    style={[
+                      styles.colorDot,
+                      {
+                        backgroundColor: color,
+                        borderColor: avatarDraft?.color === color ? palette.text : 'transparent',
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+              <View style={styles.pickerActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setAvatar(null);
+                    setAvatarPickerOpen(false);
+                    showToast(t('me.avatarResetOk'));
+                  }}
+                  style={({ pressed }) => [{ opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Text style={{ color: palette.textMuted, fontSize: 12 }}>
+                    {t('me.avatarClear')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={saveAvatar}
+                  style={({ pressed }) => [
+                    styles.pickerSaveBtn,
+                    { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
+                  ]}
+                >
+                  <Text style={{ color: palette.accentText, fontSize: 12, fontWeight: '700' }}>
+                    {t('common.save')}
+                  </Text>
+                </Pressable>
+              </View>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      ) : null}
     </>
   );
 }
@@ -363,6 +506,85 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarEditBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerDim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.42)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space.xl,
+    zIndex: 30,
+  },
+  pickerCard: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: radius.xl,
+    padding: space.lg,
+    gap: space.md,
+  },
+  pickerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  pickerPreview: {
+    alignSelf: 'center',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emojiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  emojiCell: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  colorRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  colorDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+  },
+  pickerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
+  pickerSaveBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
   },
   nameRow: {
     flexDirection: 'row',

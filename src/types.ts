@@ -42,6 +42,12 @@ export type Article = {
 
 export type ReaderFont = 'small' | 'normal' | 'large';
 
+export type Avatar = {
+  emoji: string;
+  /** 头像底色（hex） */
+  color: string;
+};
+
 export type Note = {
   id: string;
   articleId: string;
@@ -183,6 +189,8 @@ export type AppState = {
   accentColor?: string;
   /** 搜索历史（最近 6 条） */
   searchHistory?: string[];
+  /** 自定义头像（emoji + 底色），null = 画像图标 */
+  avatar?: Avatar | null;
   /** 是否开启 AI 总结（文章要点由 AI 生成，失败回退本地） */
   aiSummary?: boolean;
   /** 第三方 OpenAI 兼容 AI 服务配置；未配置则用内置免费端点 */
