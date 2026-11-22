@@ -127,7 +127,7 @@ export function AboutScreen({
         {/* 赞助：页面底部居中，克制的样式 */}
         <View style={[styles.supportWrap, { borderTopColor: palette.border }]}>
           <View style={[styles.supportAvatar, { backgroundColor: palette.accentSoft }]}>
-            <Ionicons name="heart" size={18} color={palette.accent} />
+            <Ionicons name="heart" size={14} color={palette.accent} />
           </View>
           <Text style={[styles.supportTitle, { color: palette.text }]}>
             {t('about.supportTitle')}
