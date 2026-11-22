@@ -6,6 +6,8 @@
  * QR 槽位里替换为 Image 组件即可。
  */
 
+export const REPO_URL = 'https://github.com/iQNRen/drift';
+
 export const SUPPORT_LINKS = {
   githubSponsors: 'https://github.com/sponsors/iQNRen',
   afdian: '',
