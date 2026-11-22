@@ -136,7 +136,7 @@ export function AboutScreen({
             {t('about.supportDesc')}
           </Text>
           <View style={[styles.supportQrWrap, { backgroundColor: palette.surface }]}>
-            <QRCode value={primarySupportUrl()} size={88} />
+            <QRCode value={primarySupportUrl()} size={64} />
             <Text style={[styles.supportQrHint, { color: palette.textFaint }]}>
               {t('about.supportScan')}
             </Text>
@@ -333,30 +333,30 @@ const styles = StyleSheet.create({
   },
   supportWrap: {
     alignItems: 'center',
-    gap: 10,
-    marginTop: space.sm,
+    gap: 6,
+    marginTop: space.xs,
     paddingTop: space.sm,
   },
   supportAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   supportTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
   },
   supportDesc: {
-    fontSize: 11.5,
+    fontSize: 11,
     textAlign: 'center',
   },
   supportQrWrap: {
     alignItems: 'center',
-    padding: 8,
+    padding: 6,
     borderRadius: radius.md,
-    gap: 4,
+    gap: 3,
   },
   supportQrHint: {
     fontSize: 9.5,
