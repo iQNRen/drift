@@ -124,7 +124,40 @@ export function AboutScreen({
           </Text>
         </View>
 
-        {/* 赞助：页面底部居中，克制的样式 */}
+        {/* 信息行 */}
+        <View
+          style={[styles.group, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+        >
+          <Row palette={palette} label={t('about.version')} value={version} />
+          <Divider palette={palette} />
+          <Row
+            palette={palette}
+            label={t('about.repo')}
+            value="GitHub ›"
+            onPress={openRepo}
+            valueColor={palette.accent}
+          />
+          <Divider palette={palette} />
+          <Row palette={palette} label={t('about.tech')} value={t('about.techValue')} />
+          <Divider palette={palette} />
+          <Row
+            palette={palette}
+            label={t('settings.updateCheck')}
+            value={`${t('settings.updateVersion')} ${version}`}
+            onPress={runUpdateCheck}
+            valueColor={palette.accent}
+          />
+          <Divider palette={palette} />
+          <Row
+            palette={palette}
+            label={t('settings.feedback')}
+            value="GitHub ›"
+            onPress={() => onOpenFeedback?.()}
+            valueColor={palette.accent}
+          />
+        </View>
+
+        {/* 支持开发者：放页面最底部 */}
         <View style={[styles.supportWrap, { borderTopColor: palette.border }]}>
           <View style={[styles.supportAvatar, { backgroundColor: palette.accentSoft }]}>
             <Ionicons name="heart" size={14} color={palette.accent} />
@@ -173,39 +206,6 @@ export function AboutScreen({
               </Text>
             </Pressable>
           ) : null}
-        </View>
-
-        {/* 信息行 */}
-        <View
-          style={[styles.group, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
-        >
-          <Row palette={palette} label={t('about.version')} value={version} />
-          <Divider palette={palette} />
-          <Row
-            palette={palette}
-            label={t('about.repo')}
-            value="GitHub ›"
-            onPress={openRepo}
-            valueColor={palette.accent}
-          />
-          <Divider palette={palette} />
-          <Row palette={palette} label={t('about.tech')} value={t('about.techValue')} />
-          <Divider palette={palette} />
-          <Row
-            palette={palette}
-            label={t('settings.updateCheck')}
-            value={`${t('settings.updateVersion')} ${version}`}
-            onPress={runUpdateCheck}
-            valueColor={palette.accent}
-          />
-          <Divider palette={palette} />
-          <Row
-            palette={palette}
-            label={t('settings.feedback')}
-            value="GitHub ›"
-            onPress={() => onOpenFeedback?.()}
-            valueColor={palette.accent}
-          />
         </View>
 
         <Text style={[styles.footer, { color: palette.textFaint }]}>
