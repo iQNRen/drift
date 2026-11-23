@@ -285,7 +285,7 @@ export function MeScreen({
               </View>
             ) : null}
           </View>
-          <Ionicons name="chevron-forward" size={16} color={palette.textFaint} />
+          <Ionicons name="create-outline" size={16} color={palette.accent} />
         </Pressable>
 
         {/* 推荐给朋友 */}
@@ -438,9 +438,22 @@ export function MeScreen({
               style={[styles.pickerCard, { backgroundColor: palette.surface }]}
               onPress={() => undefined}
             >
-              <Text style={[styles.pickerTitle, { color: palette.text }]}>
-                {t('me.profileTitle')}
-              </Text>
+              <View style={styles.pickerHeader}>
+                <Text style={[styles.pickerTitle, { color: palette.text }]}>
+                  {t('me.profileTitle')}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.close')}
+                  onPress={() => setAvatarPickerOpen(false)}
+                  style={({ pressed }) => [
+                    styles.pickerClose,
+                    { backgroundColor: palette.surfaceAlt, opacity: pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <Ionicons name="close" size={13} color={palette.text} />
+                </Pressable>
+              </View>
               <TextInput
                 value={nameDraft}
                 onChangeText={setNameDraft}
@@ -625,9 +638,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   pickerTitle: {
+    flex: 1,
     fontSize: 14,
     fontWeight: '800',
     textAlign: 'center',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  pickerClose: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pickerPreview: {
     alignSelf: 'center',
