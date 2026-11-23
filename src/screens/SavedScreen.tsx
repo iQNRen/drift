@@ -552,11 +552,12 @@ function CatChip({
   return (
     <Pressable
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.catChip,
         {
           backgroundColor: active ? palette.accentSoft : palette.surface,
           borderColor: active ? palette.accent : palette.border,
+          opacity: pressed ? 0.6 : 1,
         },
       ]}
     >

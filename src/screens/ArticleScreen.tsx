@@ -765,7 +765,6 @@ export function ArticleScreen({
                   key={index}
                   delayLongPress={350}
                   onLongPress={() => openNoteSheet(block.text)}
-                  style={({ pressed }) => [{ opacity: pressed ? 0.75 : 1 }]}
                 >
                   {renderParagraphBody(block.text)}
                   {block.translated ? (

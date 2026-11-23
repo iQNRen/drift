@@ -233,12 +233,12 @@ export function StatsScreen({
       const key = dateKey(d);
       const stat = usageStats.find((s) => s.date === key);
       days.push({
-        label: tab === 'today' ? '今日' : `${d.getMonth() + 1}/${d.getDate()}`,
+        label: tab === 'today' ? t('stats.today') : `${d.getMonth() + 1}/${d.getDate()}`,
         value: stat?.openMs ?? 0,
       });
     }
     return days;
-  }, [tab, range, usageStats, customStart, customEnd]);
+  }, [tab, range, usageStats, customStart, customEnd, t]);
 
   const maxBar = Math.max(...bars.map((b) => b.value), 1);
 

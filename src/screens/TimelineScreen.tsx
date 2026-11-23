@@ -610,7 +610,7 @@ export function TimelineScreen({
                   key: 'star',
                   icon: item.starred ? 'star-outline' : 'star',
                   label: item.starred ? t('timeline.unstar') : t('timeline.star'),
-                  color: item.starred ? palette.danger : '#2F6FEB',
+                  color: item.starred ? palette.danger : palette.accent,
                   onPress: () => toggleStar(item.id),
                 },
               ]}
@@ -822,7 +822,7 @@ export function TimelineScreen({
                     />
                     {typeof it.badge === 'number' && it.badge > 0 ? (
                       <View style={[styles.moreBadge, { backgroundColor: palette.danger }]}>
-                        <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '700' }}>
+                        <Text style={{ color: palette.accentText, fontSize: 9.5, fontWeight: '700' }}>
                           {it.badge > 99 ? '99+' : it.badge}
                         </Text>
                       </View>
