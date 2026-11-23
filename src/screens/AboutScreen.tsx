@@ -4,6 +4,7 @@ import {
   Linking,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -39,6 +40,21 @@ export function AboutScreen({
 
   const openRepo = () => {
     Linking.openURL(REPO_URL).catch(() => undefined);
+  };
+
+  // 分享给朋友：系统分享优先，web 不支持时退回剪贴板
+  const shareApp = async () => {
+    const text = `${t('me.shareText')}\n${REPO_URL}`;
+    try {
+      await Share.share({ title: 'Drift', message: text });
+    } catch {
+      try {
+        await navigator.clipboard?.writeText(text);
+        showToast(t('me.shareCopied'));
+      } catch {
+        showToast(t('me.shareFail'));
+      }
+    }
   };
 
   const runUpdateCheck = async () => {
@@ -156,6 +172,36 @@ export function AboutScreen({
             valueColor={palette.accent}
           />
         </View>
+
+        {/* 推荐给朋友：分享 App */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('me.shareTitle')}
+          onPress={shareApp}
+          style={({ pressed }) => [
+            styles.recommendCard,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <View style={[styles.recommendAvatar, { backgroundColor: palette.accentSoft }]}>
+            <Ionicons name="gift-outline" size={24} color={palette.accent} />
+          </View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ color: palette.text, fontSize: 14.5, fontWeight: '800' }}>
+              {t('me.shareTitle')}
+            </Text>
+            <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 12 }}>
+              {t('me.shareDesc')}
+            </Text>
+          </View>
+          <View style={[styles.recommendBtn, { backgroundColor: palette.accent }]}>
+            <Ionicons name="share-social-outline" size={14} color={palette.accentText} />
+          </View>
+        </Pressable>
 
         {/* 支持开发者：放页面最底部 */}
         <View style={[styles.supportWrap, { borderTopColor: palette.border }]}>
@@ -383,5 +429,26 @@ const styles = StyleSheet.create({
   footer: {
     fontSize: 11,
     textAlign: 'center',
+  },
+  recommendCard: {
+    marginTop: space.md,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  recommendAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recommendBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
   },
 });

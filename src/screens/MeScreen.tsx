@@ -3,7 +3,6 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -16,7 +15,6 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { Tip } from '../components/Tip';
 import { useI18n } from '../lib/i18n';
 import { computePersona, computeStreak } from '../lib/persona';
-import { REPO_URL } from '../lib/support';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { useStore } from '../store';
 import { FEED_COLORS, radius, space } from '../theme';
@@ -74,21 +72,6 @@ export function MeScreen({
     setUserName(nameDraft);
     setAvatarPickerOpen(false);
     showToast(t('me.profileSaved'));
-  };
-
-  // 分享给朋友：系统分享优先，web 不支持时退回剪贴板
-  const shareApp = async () => {
-    const text = `${t('me.shareText')}\n${REPO_URL}`;
-    try {
-      await Share.share({ title: 'Drift', message: text });
-    } catch {
-      try {
-        await navigator.clipboard?.writeText(text);
-        showToast(t('me.shareCopied'));
-      } catch {
-        showToast(t('me.shareFail'));
-      }
-    }
   };
 
   // 设置/关于/回收站/反馈为页内页面（非 tabbar 页）：打开时隐藏标签栏，关闭后恢复
@@ -286,36 +269,6 @@ export function MeScreen({
             ) : null}
           </View>
           <Ionicons name="create-outline" size={16} color={palette.accent} />
-        </Pressable>
-
-        {/* 推荐给朋友 */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('me.shareTitle')}
-          onPress={shareApp}
-          style={({ pressed }) => [
-            styles.profile,
-            {
-              backgroundColor: palette.surface,
-              borderColor: palette.border,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <View style={[styles.avatar, { backgroundColor: palette.accentSoft }]}>
-            <Ionicons name="gift-outline" size={24} color={palette.accent} />
-          </View>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={{ color: palette.text, fontSize: 14.5, fontWeight: '800' }}>
-              {t('me.shareTitle')}
-            </Text>
-            <Text numberOfLines={1} style={{ color: palette.textMuted, fontSize: 12 }}>
-              {t('me.shareDesc')}
-            </Text>
-          </View>
-          <View style={[styles.shareBtn, { backgroundColor: palette.accent }]}>
-            <Ionicons name="share-social-outline" size={14} color={palette.accentText} />
-          </View>
         </Pressable>
 
         {/* 功能入口 */}
@@ -697,11 +650,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.md,
-  },
-  shareBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
   },
   pickerSaveBtn: {
     paddingHorizontal: 16,
