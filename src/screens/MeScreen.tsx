@@ -452,10 +452,13 @@ export function MeScreen({
               <View
                 style={[
                   styles.pickerPreview,
-                  { backgroundColor: avatarDraft?.color ?? palette.accentSoft },
+                  {
+                    backgroundColor: avatarDraft?.color ?? palette.accentSoft,
+                    borderColor: palette.border,
+                  },
                 ]}
               >
-                <Text style={{ fontSize: 30 }}>
+                <Text style={{ fontSize: 32 }}>
                   {avatarDraft?.emoji ?? avatar?.emoji ?? '👤'}
                 </Text>
               </View>
@@ -470,10 +473,16 @@ export function MeScreen({
                     }
                     style={[
                       styles.emojiCell,
-                      avatarDraft?.emoji === emoji && { backgroundColor: palette.accentSoft },
+                      { backgroundColor: palette.surfaceAlt, borderColor: palette.border },
+                      avatarDraft?.emoji === emoji && {
+                        backgroundColor: palette.accentSoft,
+                        borderColor: palette.accent,
+                      },
                     ]}
                   >
-                    <Text style={{ fontSize: 18 }}>{emoji}</Text>
+                    <Text style={{ fontSize: avatarDraft?.emoji === emoji ? 20 : 17 }}>
+                      {emoji}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
@@ -622,24 +631,26 @@ const styles = StyleSheet.create({
   },
   pickerPreview: {
     alignSelf: 'center',
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
   },
   emojiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 6,
+    gap: 7,
   },
   emojiCell: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
   },
   colorRow: {
     flexDirection: 'row',
