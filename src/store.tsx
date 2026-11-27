@@ -74,6 +74,7 @@ type StoreValue = {
   renameCategory: (id: string, name: string) => void;
   removeCategory: (id: string) => void;
   setFeedCategory: (feedId: string, categoryId: string | null) => void;
+  setFeedPinned: (feedId: string, pinned: boolean) => void;
   addNote: (text: string, article: Article, feedTitle: string) => void;
   removeNote: (id: string) => void;
   toggleArchiveArticle: (id: string) => void;
@@ -551,6 +552,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       feeds: prev.feeds.map((f) => (f.id === feedId ? { ...f, categoryId } : f)),
+    }));
+  }, []);
+
+  const setFeedPinned = useCallback((feedId: string, pinned: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      feeds: prev.feeds.map((f) => (f.id === feedId ? { ...f, pinned } : f)),
     }));
   }, []);
 
@@ -1193,6 +1201,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       renameCategory,
       removeCategory,
       setFeedCategory,
+      setFeedPinned,
       addNote,
       removeNote,
       toggleArchiveArticle,
@@ -1315,6 +1324,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       renameCategory,
       removeCategory,
       setFeedCategory,
+      setFeedPinned,
       refreshAll,
       toggleRead,
       markArticleRead,

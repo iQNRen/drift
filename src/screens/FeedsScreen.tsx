@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -44,6 +44,7 @@ export function FeedsScreen({
     renameCategory,
     removeCategory,
     setFeedCategory,
+    setFeedPinned,
     showToast,
   } = useStore();
   const { t } = useI18n();
@@ -54,6 +55,33 @@ export function FeedsScreen({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
   const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [sortKey, setSortKey] = useState<'added' | 'name' | 'updated' | 'unread'>('added');
+
+  const unreadOf = useCallback(
+    (feedId: string) => articles.filter((a) => a.feedId === feedId && !a.read).length,
+    [articles]
+  );
+
+  // 排序：置顶优先，再按 sortKey 排（名称升序 / 最近更新降序 / 未读降序 / 加入顺序倒序）
+  const sortFeeds = useCallback(
+    (list: Feed[]): Feed[] =>
+      [...list].sort((a, b) => {
+        const pin = Number(b.pinned ?? false) - Number(a.pinned ?? false);
+        if (pin !== 0) return pin;
+        switch (sortKey) {
+          case 'name':
+            return a.title.localeCompare(b.title);
+          case 'updated':
+            return (b.lastFetchedAt ?? 0) - (a.lastFetchedAt ?? 0);
+          case 'unread':
+            return unreadOf(b.id) - unreadOf(a.id);
+          case 'added':
+          default:
+            return b.addedAt - a.addedAt;
+        }
+      }),
+    [sortKey, unreadOf]
+  );
 
   const stats = useMemo(() => {
     const unread = articles.filter((a) => !a.read).length;
@@ -62,19 +90,17 @@ export function FeedsScreen({
   }, [articles, feeds.length]);
 
   const catList = useMemo(() => categories ?? [], [categories]);
-  const ungrouped = useMemo(() => feeds.filter((f) => !f.categoryId), [feeds]);
+  const ungrouped = useMemo(() => sortFeeds(feeds.filter((f) => !f.categoryId)), [feeds, sortFeeds]);
   const byCat = useMemo(() => {
     const map = new Map<string, Feed[]>();
-    for (const feed of feeds) {
+    for (const feed of sortFeeds(feeds)) {
       if (!feed.categoryId) continue;
       const arr = map.get(feed.categoryId) ?? [];
       arr.push(feed);
       map.set(feed.categoryId, arr);
     }
     return map;
-  }, [feeds]);
-
-  const unreadOf = (feedId: string) => articles.filter((a) => a.feedId === feedId && !a.read).length;
+  }, [feeds, sortFeeds]);
 
   const openAddCategory = () => {
     setSheet({
@@ -111,6 +137,16 @@ export function FeedsScreen({
       title: t('feeds.moveCategory'),
       subtitle: feed.title,
       options: [
+        {
+          label: feed.pinned ? t('feeds.unpin') : t('feeds.pin'),
+          icon: feed.pinned ? 'pin' : 'pin-outline',
+          current: !!feed.pinned,
+          onPress: () => {
+            const next = !feed.pinned;
+            setFeedPinned(feed.id, next);
+            showToast(next ? t('feeds.pinned') : t('feeds.unpin'));
+          },
+        },
         {
           label: t('feeds.uncategorized'),
           icon: 'layers-outline',
@@ -214,6 +250,23 @@ export function FeedsScreen({
         ) : (
           <Ionicons name="checkmark" size={14} color={palette.textFaint} />
         )}
+        <Pressable
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={feed.pinned ? t('feeds.unpin') : t('feeds.pin')}
+          onPress={() => {
+            const next = !feed.pinned;
+            setFeedPinned(feed.id, next);
+            showToast(next ? t('feeds.pinned') : t('feeds.unpin'));
+          }}
+          style={({ pressed }) => [{ opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons
+            name={feed.pinned ? 'pin' : 'pin-outline'}
+            size={13}
+            color={feed.pinned ? palette.accent : palette.textFaint}
+          />
+        </Pressable>
         <Ionicons name="chevron-forward" size={14} color={palette.textFaint} />
       </Pressable>
     );
@@ -353,6 +406,42 @@ export function FeedsScreen({
         <Stat label={t('feeds.statStarred')} value={stats.starred} palette={palette} />
       </View>
 
+      {/* 排序控件：置顶优先 + 排序方式 */}
+      <View style={styles.sortRow}>
+        <Ionicons name="swap-vertical" size={13} color={palette.textFaint} />
+        {(
+          [
+            ['added', t('feeds.sortAdded')],
+            ['name', t('feeds.sortName')],
+            ['updated', t('feeds.sortUpdated')],
+            ['unread', t('feeds.sortUnread')],
+          ] as const
+        ).map(([key, label]) => (
+          <Pressable
+            key={key}
+            onPress={() => setSortKey(key)}
+            style={({ pressed }) => [
+              styles.sortChip,
+              {
+                backgroundColor: sortKey === key ? palette.accentSoft : palette.surface,
+                borderColor: sortKey === key ? palette.accent : palette.border,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Text
+              style={{
+                color: sortKey === key ? palette.accent : palette.textMuted,
+                fontSize: 11,
+                fontWeight: sortKey === key ? '700' : '500',
+              }}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
       {feeds.length === 0 ? (
         <EmptyState
           glyph="❏"
@@ -463,6 +552,20 @@ const styles = StyleSheet.create({
   statDivider: {
     width: StyleSheet.hairlineWidth,
     marginVertical: space.sm,
+  },
+  sortRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginHorizontal: space.xl,
+    marginTop: space.md,
+  },
+  sortChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   groupHead: {
     flexDirection: 'row',

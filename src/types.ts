@@ -9,6 +9,8 @@ export type Feed = {
   lastFetchedAt: number | null;
   error: string | null;
   categoryId?: string | null;
+  /** 置顶：排序时优先显示（Folo 置顶订阅源） */
+  pinned?: boolean;
 };
 
 export type Category = {
