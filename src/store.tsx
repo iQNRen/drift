@@ -29,7 +29,7 @@ import {
   type Palette,
   type ThemeMode,
 } from './theme';
-import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Avatar, Category, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem, UsageStat } from './types';
+import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Avatar, Category, Collection, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem, UsageStat } from './types';
 
 const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
 
@@ -83,6 +83,12 @@ type StoreValue = {
   addNoteCategory: (name: string) => string;
   removeNoteCategory: (id: string) => void;
   noteCategories: Category[];
+  /** 自定义列表（收藏集） */
+  collections: Collection[];
+  addCollection: (name: string, feedIds?: string[]) => string;
+  renameCollection: (id: string, name: string) => void;
+  removeCollection: (id: string) => void;
+  toggleFeedInCollection: (collectionId: string, feedId: string) => void;
   trash: TrashItem[];
   moveArticleToTrash: (id: string) => void;
   removeNoteToTrash: (id: string) => void;
@@ -157,6 +163,7 @@ function initialState(): AppState {
     trash: [],
     usageStats: [],
     noteCategories: [],
+    collections: [],
   };
 }
 
@@ -216,6 +223,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           avatar: stored.avatar ?? null,
           userName: stored.userName ?? undefined,
           noteCategories: stored.noteCategories ?? [],
+          collections: stored.collections ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
           aiConfig: stored.aiConfig ?? EMPTY_AI,
@@ -559,6 +567,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       feeds: prev.feeds.map((f) => (f.id === feedId ? { ...f, pinned } : f)),
+    }));
+  }, []);
+
+  // ---- 自定义列表（收藏集） ----
+  const addCollection = useCallback((name: string, feedIds?: string[]) => {
+    const trimmed = name.trim();
+    if (!trimmed) return '';
+    const collection: Collection = {
+      id: `col-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      feedIds: Array.isArray(feedIds) ? feedIds : [],
+      createdAt: Date.now(),
+    };
+    setState((prev) => ({
+      ...prev,
+      collections: [...(prev.collections ?? []), collection],
+    }));
+    return collection.id;
+  }, []);
+
+  const renameCollection = useCallback((id: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setState((prev) => ({
+      ...prev,
+      collections: (prev.collections ?? []).map((c) => (c.id === id ? { ...c, name: trimmed } : c)),
+    }));
+  }, []);
+
+  const removeCollection = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      collections: (prev.collections ?? []).filter((c) => c.id !== id),
+    }));
+  }, []);
+
+  const toggleFeedInCollection = useCallback((collectionId: string, feedId: string) => {
+    setState((prev) => ({
+      ...prev,
+      collections: (prev.collections ?? []).map((c) => {
+        if (c.id !== collectionId) return c;
+        const has = c.feedIds.includes(feedId);
+        return {
+          ...c,
+          feedIds: has ? c.feedIds.filter((fid) => fid !== feedId) : [...c.feedIds, feedId],
+        };
+      }),
     }));
   }, []);
 
@@ -1202,6 +1257,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       removeCategory,
       setFeedCategory,
       setFeedPinned,
+      collections: state.collections ?? [],
+      addCollection,
+      renameCollection,
+      removeCollection,
+      toggleFeedInCollection,
       addNote,
       removeNote,
       toggleArchiveArticle,
@@ -1325,6 +1385,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       removeCategory,
       setFeedCategory,
       setFeedPinned,
+      state.collections,
+      addCollection,
+      renameCollection,
+      removeCollection,
+      toggleFeedInCollection,
       refreshAll,
       toggleRead,
       markArticleRead,

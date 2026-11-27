@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetState } from '../components/ActionSheet';
+import { CollectionModal } from '../components/CollectionModal';
 import { EmptyState } from '../components/EmptyState';
 import { FeedAvatar } from '../components/FeedAvatar';
 import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRefresh';
@@ -26,10 +27,12 @@ import type { Category, Feed } from '../types';
 export function FeedsScreen({
   onAddFeed,
   onOpenFeed,
+  onOpenCollection,
   onTabBarVisibility,
 }: {
   onAddFeed: () => void;
   onOpenFeed?: (feedId: string) => void;
+  onOpenCollection?: (collectionId: string) => void;
   onTabBarVisibility?: (hidden: boolean) => void;
 }) {
   const {
@@ -45,6 +48,11 @@ export function FeedsScreen({
     removeCategory,
     setFeedCategory,
     setFeedPinned,
+    collections,
+    addCollection,
+    renameCollection,
+    removeCollection,
+    toggleFeedInCollection,
     showToast,
   } = useStore();
   const { t } = useI18n();
@@ -56,6 +64,7 @@ export function FeedsScreen({
   const [renameText, setRenameText] = useState('');
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [sortKey, setSortKey] = useState<'added' | 'name' | 'updated' | 'unread'>('added');
+  const [collectionModalId, setCollectionModalId] = useState<string | null>(null);
 
   const unreadOf = useCallback(
     (feedId: string) => articles.filter((a) => a.feedId === feedId && !a.read).length,
@@ -89,6 +98,10 @@ export function FeedsScreen({
     return { feeds: feeds.length, unread, starred };
   }, [articles, feeds.length]);
 
+  // 收藏集内源数计数用（过滤已不存在的源 id）
+  const feedIdSet = useMemo(() => new Set(feeds.map((f) => f.id)), [feeds]);
+  const collectionList = useMemo(() => collections ?? [], [collections]);
+
   const catList = useMemo(() => categories ?? [], [categories]);
   const ungrouped = useMemo(() => sortFeeds(feeds.filter((f) => !f.categoryId)), [feeds, sortFeeds]);
   const byCat = useMemo(() => {
@@ -113,6 +126,22 @@ export function FeedsScreen({
         const id = addCategory(name, icon);
         showToast(t('feeds.categoryCreated', { name }));
         setCollapsed((prev) => ({ ...prev, [id]: false }));
+      },
+    });
+  };
+
+  // 新建收藏集：命名后创建；若指定 feedIdToAdd 则把该源直接加入
+  const openAddCollection = (feedIdToAdd?: string) => {
+    setSheet({
+      type: 'prompt',
+      title: t('feeds.newCollection'),
+      placeholder: t('feeds.collectionNamePlaceholder'),
+      submitLabel: t('feeds.create'),
+      onSubmit: (name) => {
+        const id = addCollection(name);
+        if (!id) return;
+        if (feedIdToAdd) toggleFeedInCollection(id, feedIdToAdd);
+        showToast(t('feeds.collectionCreated', { name: name.trim() }));
       },
     });
   };
@@ -169,6 +198,25 @@ export function FeedsScreen({
           label: t('feeds.newCategoryEllipsis'),
           icon: 'add-circle-outline',
           onPress: openAddCategory,
+        },
+        ...(collections ?? []).map((collection) => ({
+          label: collection.name,
+          icon: 'albums-outline' as const,
+          current: collection.feedIds.includes(feed.id),
+          onPress: () => {
+            const next = !collection.feedIds.includes(feed.id);
+            toggleFeedInCollection(collection.id, feed.id);
+            showToast(
+              next
+                ? t('feeds.collectionAdded', { name: collection.name })
+                : t('feeds.collectionRemoved', { name: collection.name })
+            );
+          },
+        })),
+        {
+          label: t('feeds.newCollection'),
+          icon: 'add-circle-outline',
+          onPress: () => openAddCollection(feed.id),
         },
         {
           label: t('feeds.unsubscribe'),
@@ -442,6 +490,65 @@ export function FeedsScreen({
         ))}
       </View>
 
+      {/* 自定义列表（收藏集）：横向 chips，点击进入时间线过滤，长按管理 */}
+      <View style={styles.collectionSection}>
+        <View style={styles.collectionHead}>
+          <Ionicons name="albums-outline" size={13} color={palette.textFaint} />
+          <Text style={[styles.collectionHeadTitle, { color: palette.textMuted }]}>
+            {t('feeds.collections')}
+          </Text>
+          <Pressable
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('feeds.newCollection')}
+            onPress={() => openAddCollection()}
+            style={({ pressed }) => [{ opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="add" size={18} color={palette.accent} />
+          </Pressable>
+        </View>
+        {collectionList.length === 0 ? (
+          <Text style={[styles.collectionEmpty, { color: palette.textFaint }]}>
+            {t('feeds.collectionEmpty')}
+          </Text>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.collectionChips}
+          >
+            {collectionList.map((collection) => {
+              const count = collection.feedIds.filter((fid) => feedIdSet.has(fid)).length;
+              return (
+                <Pressable
+                  key={collection.id}
+                  onPress={() => onOpenCollection?.(collection.id)}
+                  onLongPress={() => setCollectionModalId(collection.id)}
+                  delayLongPress={380}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.collectionChip,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      opacity: pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons name="albums-outline" size={13} color={palette.accent} />
+                  <Text numberOfLines={1} style={[styles.collectionChipText, { color: palette.text }]}>
+                    {collection.name}
+                  </Text>
+                  <Text style={{ color: palette.textFaint, fontSize: 10.5 }}>
+                    {t('feeds.collectionFeedCount', { n: count })}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
+      </View>
+
       {feeds.length === 0 ? (
         <EmptyState
           glyph="❏"
@@ -491,6 +598,23 @@ export function FeedsScreen({
       </Text>
 
       <ActionSheet sheet={sheet} onClose={() => setSheet(null)} />
+      <CollectionModal
+        key={collectionModalId ?? 'none'}
+        visible={!!collectionModalId}
+        collection={collectionList.find((c) => c.id === collectionModalId) ?? null}
+        feeds={feeds}
+        onClose={() => setCollectionModalId(null)}
+        onRename={(id, name) => {
+          renameCollection(id, name);
+          showToast(t('feeds.collectionRenamed', { name }));
+        }}
+        onDelete={(id) => {
+          const name = collectionList.find((c) => c.id === id)?.name ?? '';
+          removeCollection(id);
+          showToast(t('feeds.collectionDeleted', { name }));
+        }}
+        onToggleFeed={toggleFeedInCollection}
+      />
     </ScrollView>
   );
 }
@@ -632,5 +756,44 @@ const styles = StyleSheet.create({
     paddingTop: space.lg,
     fontSize: 10.5,
     lineHeight: 16,
+  },
+  collectionSection: {
+    marginTop: space.lg,
+  },
+  collectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: space.xl,
+    marginBottom: space.sm,
+  },
+  collectionHeadTitle: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  collectionEmpty: {
+    paddingHorizontal: space.xl,
+    fontSize: 11.5,
+    lineHeight: 17,
+  },
+  collectionChips: {
+    paddingHorizontal: space.xl,
+    gap: 8,
+  },
+  collectionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  collectionChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    maxWidth: 120,
   },
 });

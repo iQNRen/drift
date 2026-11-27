@@ -59,6 +59,7 @@ function Root() {
     maybeGenerateDaily,
     recordActiveMs,
     recordArticleRead,
+    collections,
   } = useStore();
   const [tab, setTab] = useState<TabKey>('timeline');
   const [articleId, setArticleId] = useState<string | null>(null);
@@ -67,6 +68,7 @@ function Root() {
   const [dailyVisible, setDailyVisible] = useState(false);
   const [tabBarHidden, setTabBarHidden] = useState(false);
   const [feedTimelineId, setFeedTimelineId] = useState<string | null>(null);
+  const [collectionTimelineId, setCollectionTimelineId] = useState<string | null>(null);
   const [fade] = useState(() => new Animated.Value(0));
   const autoSyncRunning = useRef(false);
   const lastAutoSync = useRef(0);
@@ -168,6 +170,13 @@ function Root() {
   const feedTimeline = feeds.find((f) => f.id === feedTimelineId);
   const openFeedTimeline = useCallback((feedId: string) => {
     setFeedTimelineId(feedId);
+    setCollectionTimelineId(null);
+    setTab('timeline');
+  }, []);
+  const collectionTimeline = collections.find((c) => c.id === collectionTimelineId);
+  const openCollectionTimeline = useCallback((collectionId: string) => {
+    setCollectionTimelineId(collectionId);
+    setFeedTimelineId(null);
     setTab('timeline');
   }, []);
 
@@ -317,12 +326,19 @@ function Root() {
           onTabBarVisibility={handleTabBarVisibility}
           feedFocus={feedTimeline ? { id: feedTimeline.id, title: feedTimeline.title } : null}
           onCloseFeedFocus={() => setFeedTimelineId(null)}
+          collectionFocus={
+            collectionTimeline
+              ? { id: collectionTimeline.id, title: collectionTimeline.name }
+              : null
+          }
+          onCloseCollectionFocus={() => setCollectionTimelineId(null)}
         />
       ) : null}
       {tab === 'feeds' ? (
         <FeedsScreen
           onAddFeed={() => setAddVisible(true)}
           onOpenFeed={openFeedTimeline}
+          onOpenCollection={openCollectionTimeline}
           onTabBarVisibility={handleTabBarVisibility}
         />
       ) : null}

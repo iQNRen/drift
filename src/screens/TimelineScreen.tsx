@@ -47,6 +47,8 @@ export function TimelineScreen({
   onTabBarVisibility,
   feedFocus,
   onCloseFeedFocus,
+  collectionFocus,
+  onCloseCollectionFocus,
 }: {
   onOpenArticle: (id: string) => void;
   onAddFeed: () => void;
@@ -55,6 +57,8 @@ export function TimelineScreen({
   onTabBarVisibility?: (hidden: boolean) => void;
   feedFocus?: { id: string; title: string } | null;
   onCloseFeedFocus?: () => void;
+  collectionFocus?: { id: string; title: string } | null;
+  onCloseCollectionFocus?: () => void;
 }) {
   const {
     articles,
@@ -71,6 +75,7 @@ export function TimelineScreen({
     addSearchHistory,
     clearSearchHistory,
     remoteFeatures,
+    collections,
   } = useStore();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -123,6 +128,12 @@ export function TimelineScreen({
   const visible = useMemo(() => {
     let list = articles;
     if (feedFocus) list = list.filter((a) => a.feedId === feedFocus.id);
+    if (collectionFocus) {
+      const ids = new Set(
+        (collections.find((c) => c.id === collectionFocus.id)?.feedIds ?? [])
+      );
+      list = list.filter((a) => ids.has(a.feedId));
+    }
     if (filter === 'unread') list = list.filter((a) => !a.read);
     if (filter === 'starred') list = list.filter((a) => a.starred);
     if (categoryFilter) {
@@ -148,7 +159,7 @@ export function TimelineScreen({
         feedTitle.toLowerCase().includes(q)
       );
     });
-  }, [articles, filter, categoryFilter, query, feedById, feeds, feedFocus]);
+  }, [articles, filter, categoryFilter, query, feedById, feeds, feedFocus, collectionFocus, collections]);
 
   const sections = useMemo(() => {
     const groups: { title: string; data: Article[] }[] = [];
@@ -522,6 +533,23 @@ export function TimelineScreen({
                 <Ionicons name="albums-outline" size={13} color={palette.accent} />
                 <Text numberOfLines={1} style={{ color: palette.accent, fontSize: 11.5, fontWeight: '600', flex: 1 }}>
                   {t('timeline.feedFocus', { title: feedFocus.title })}
+                </Text>
+                <Ionicons name="close" size={13} color={palette.accent} />
+              </Pressable>
+            ) : null}
+
+            {collectionFocus ? (
+              <Pressable
+                onPress={onCloseCollectionFocus}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.feedFocusRow,
+                  { backgroundColor: palette.accentSoft, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <Ionicons name="albums-outline" size={13} color={palette.accent} />
+                <Text numberOfLines={1} style={{ color: palette.accent, fontSize: 11.5, fontWeight: '600', flex: 1 }}>
+                  {t('timeline.collectionFocus', { title: collectionFocus.title })}
                 </Text>
                 <Ionicons name="close" size={13} color={palette.accent} />
               </Pressable>

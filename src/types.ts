@@ -20,6 +20,15 @@ export type Category = {
   icon?: string;
 };
 
+/** 自定义列表（收藏集）：用户把若干订阅源分组，一键在时间线里过滤查看 */
+export type Collection = {
+  id: string;
+  name: string;
+  /** 收藏集内的订阅源 id 列表 */
+  feedIds: string[];
+  createdAt: number;
+};
+
 export type Article = {
   id: string;
   feedId: string;
@@ -219,6 +228,8 @@ export type AppState = {
   usageStats?: UsageStat[];
   /** 笔记自定义分类（独立于订阅源分类） */
   noteCategories?: Category[];
+  /** 自定义列表（收藏集） */
+  collections?: Collection[];
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';
