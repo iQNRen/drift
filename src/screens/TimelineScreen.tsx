@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Modal,
   Platform,
   Pressable,
@@ -79,6 +80,8 @@ export function TimelineScreen({
   const [query, setQuery] = useState('');
   const [brokenModalOpen, setBrokenModalOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  // 列表 / 网格视图切换（Folo 视图模式）
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   // 响应式：窄屏只显示核心图标，其余收进「更多」
   const { width: winWidth } = useWindowDimensions();
   const compact = winWidth < 520;
@@ -169,6 +172,12 @@ export function TimelineScreen({
     if (visible.length <= renderLimit) return;
     setRenderLimit((prev) => Math.min(prev + RENDER_CHUNK, visible.length));
   };
+
+  // 网格视图：展平所有分组（不分日，平铺两列）
+  const flatArticles = useMemo(
+    () => visible.slice(0, renderLimit),
+    [visible, renderLimit]
+  );
 
   const subtitle = query.trim()
     ? t('timeline.foundArticles', { n: visible.length })
@@ -308,37 +317,8 @@ export function TimelineScreen({
     }
   };
 
-  return (
-    <View style={styles.container}>
-      <SectionList
-        ref={listRef}
-        sections={sections}
-        keyExtractor={(item) => item.id}
-        stickySectionHeadersEnabled={false}
-        keyboardShouldPersistTaps="handled"
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.4}
-        {...webPull.scrollProps}
-        onScroll={(e) => {
-          handleScroll(e);
-          webPull.scrollProps.onScroll(e);
-          handleTabBarHide(e);
-        }}
-        scrollEventThrottle={32}
-        contentContainerStyle={{
-          paddingBottom: 86 + insets.bottom,
-          paddingTop: insets.top + space.xs,
-        }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={refreshAll}
-            tintColor={palette.accent}
-            colors={[palette.accent]}
-            progressBackgroundColor={palette.surface}
-          />
-        }
-        ListHeaderComponent={
+
+  const headerContent = (
           <View>
             <PullToRefreshIndicator pull={webPull.pull} refreshing={refreshing} />
             <ScreenHeader
@@ -369,6 +349,11 @@ export function TimelineScreen({
                     label={t('common.search')}
                     onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
                     active={searchOpen}
+                  />
+                  <IconButton
+                    icon={viewMode === 'list' ? 'grid-outline' : 'list-outline'}
+                    label={viewMode === 'list' ? t('timeline.gridView') : t('timeline.listView')}
+                    onPress={() => setViewMode(viewMode === 'list' ? 'grid' : 'list')}
                   />
                   {!compact ? (
                     <>
@@ -591,52 +576,141 @@ export function TimelineScreen({
               </Text>
             ) : null}
           </View>
-        }
-        renderSectionHeader={({ section }) => (
-          <Text style={[styles.sectionTitle, { color: palette.textMuted }]}>{section.title}</Text>
-        )}
-        renderItem={({ item }) => (
-          <View style={styles.cardWrap}>
-            <SwipeableRow
-              actions={[
-                {
-                  key: 'read',
-                  icon: item.read ? 'mail-outline' : 'checkmark',
-                  label: item.read ? t('timeline.markUnread') : t('timeline.markRead'),
-                  color: palette.accent,
-                  onPress: () => toggleRead(item.id),
-                },
-                {
-                  key: 'star',
-                  icon: item.starred ? 'star-outline' : 'star',
-                  label: item.starred ? t('timeline.unstar') : t('timeline.star'),
-                  color: item.starred ? palette.danger : palette.accent,
-                  onPress: () => toggleStar(item.id),
-                },
-              ]}
-            >
+  );
+  return (
+    <View style={styles.container}>
+      {viewMode === 'grid' ? (
+        <FlatList
+          data={flatArticles}
+          keyExtractor={(item) => item.id}
+          numColumns={2}
+          columnWrapperStyle={styles.gridColumn}
+          keyboardShouldPersistTaps="handled"
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
+          {...webPull.scrollProps}
+          onScroll={(e) => {
+            handleScroll(e);
+            webPull.scrollProps.onScroll(e);
+            handleTabBarHide(e);
+          }}
+          scrollEventThrottle={32}
+          contentContainerStyle={{
+            paddingBottom: 86 + insets.bottom,
+            paddingTop: insets.top + space.xs,
+          }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refreshAll}
+              tintColor={palette.accent}
+              colors={[palette.accent]}
+              progressBackgroundColor={palette.surface}
+            />
+          }
+          ListHeaderComponent={headerContent}
+          renderItem={({ item }) => (
+            <View style={styles.gridCardWrap}>
               <ArticleCard
                 article={item}
                 feed={feedById.get(item.feedId)}
+                grid
                 onPress={() => onOpenArticle(item.id)}
                 onToggleStar={() => toggleStar(item.id)}
               />
-            </SwipeableRow>
-          </View>
-        )}
-        ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
-        ListEmptyComponent={
-          <EmptyState
-            glyph={emptyState.glyph}
-            title={emptyState.title}
-            description={emptyState.description}
-            actionLabel={
-              !query.trim() && !categoryFilter && filter === 'all' ? t('timeline.addFeed') : undefined
-            }
-            onAction={onAddFeed}
-          />
-        }
-      />
+            </View>
+          )}
+          ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
+          ListEmptyComponent={
+            <EmptyState
+              glyph={emptyState.glyph}
+              title={emptyState.title}
+              description={emptyState.description}
+              actionLabel={
+                !query.trim() && !categoryFilter && filter === 'all' ? t('timeline.addFeed') : undefined
+              }
+              onAction={onAddFeed}
+            />
+          }
+        />
+      ) : (
+        <SectionList
+          ref={listRef}
+          sections={sections}
+          keyExtractor={(item) => item.id}
+          stickySectionHeadersEnabled={false}
+          keyboardShouldPersistTaps="handled"
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
+          {...webPull.scrollProps}
+          onScroll={(e) => {
+            handleScroll(e);
+            webPull.scrollProps.onScroll(e);
+            handleTabBarHide(e);
+          }}
+          scrollEventThrottle={32}
+          contentContainerStyle={{
+            paddingBottom: 86 + insets.bottom,
+            paddingTop: insets.top + space.xs,
+          }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refreshAll}
+              tintColor={palette.accent}
+              colors={[palette.accent]}
+              progressBackgroundColor={palette.surface}
+            />
+          }
+          ListHeaderComponent={headerContent}
+          renderSectionHeader={({ section }) => (
+            <Text style={[styles.sectionTitle, { color: palette.textMuted }]}>{section.title}</Text>
+          )}
+          renderItem={({ item }) => (
+            <View style={styles.cardWrap}>
+              <SwipeableRow
+                actions={[
+                  {
+                    key: 'read',
+                    icon: item.read ? 'mail-outline' : 'checkmark',
+                    label: item.read ? t('timeline.markUnread') : t('timeline.markRead'),
+                    color: palette.accent,
+                    onPress: () => toggleRead(item.id),
+                  },
+                  {
+                    key: 'star',
+                    icon: item.starred ? 'star-outline' : 'star',
+                    label: item.starred ? t('timeline.unstar') : t('timeline.star'),
+                    color: item.starred ? palette.danger : palette.accent,
+                    onPress: () => toggleStar(item.id),
+                  },
+                ]}
+              >
+                <ArticleCard
+                  article={item}
+                  feed={feedById.get(item.feedId)}
+                  onPress={() => onOpenArticle(item.id)}
+                  onToggleStar={() => toggleStar(item.id)}
+                />
+              </SwipeableRow>
+            </View>
+          )}
+          ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
+          ListEmptyComponent={
+            <EmptyState
+              glyph={emptyState.glyph}
+              title={emptyState.title}
+              description={emptyState.description}
+              actionLabel={
+                !query.trim() && !categoryFilter && filter === 'all'
+                  ? t('timeline.addFeed')
+                  : undefined
+              }
+              onAction={onAddFeed}
+            />
+          }
+        />
+      )}
 
       {showTop ? (
         <Pressable
@@ -1175,6 +1249,14 @@ const styles = StyleSheet.create({
   },
   cardWrap: {
     paddingHorizontal: space.xl,
+  },
+  // 网格视图两列布局：固定百分比宽度，避免奇数项最后一行被拉伸为整行
+  gridColumn: {
+    paddingHorizontal: space.xl,
+    justifyContent: 'space-between',
+  },
+  gridCardWrap: {
+    width: '48.5%',
   },
   topButton: {
     position: 'absolute',

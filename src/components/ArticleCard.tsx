@@ -14,11 +14,14 @@ export function ArticleCard({
   feed,
   onPress,
   onToggleStar,
+  grid,
 }: {
   article: Article;
   feed?: Feed;
   onPress: () => void;
   onToggleStar?: () => void;
+  /** 网格视图：竖向卡片（封面在上、标题摘要在下），用于时间线网格模式 */
+  grid?: boolean;
 }) {
   const { palette, categories, plugins } = useStore();
   const { t } = useI18n();
@@ -28,6 +31,66 @@ export function ArticleCard({
   const catName = feed?.categoryId
     ? categories.find((c) => c.id === feed.categoryId)?.name
     : undefined;
+
+  if (grid) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.cardGrid,
+          { backgroundColor: palette.surface, opacity: pressed ? 0.86 : 1 },
+        ]}
+      >
+        {showCover ? (
+          <Image
+            source={{ uri: article.cover as string }}
+            style={[styles.coverGrid, { backgroundColor: palette.surfaceAlt }]}
+            onError={() => setImgFailed(true)}
+          />
+        ) : null}
+        <View style={styles.bodyGrid}>
+          <Text
+            numberOfLines={2}
+            style={[styles.titleGrid, { color: article.read ? palette.textMuted : palette.text }]}
+          >
+            {title}
+          </Text>
+          {article.summary ? (
+            <Text numberOfLines={2} style={[styles.summaryGrid, { color: palette.textMuted }]}>
+              {article.summary}
+            </Text>
+          ) : null}
+          <View style={styles.metaGrid}>
+            <Text numberOfLines={1} style={[styles.sourceGrid, { color: palette.textMuted }]}>
+              {feed?.title ?? t('articleCard.unknownFeed')}
+            </Text>
+            <Text style={[styles.dot, { color: palette.textFaint }]}>·</Text>
+            <Text style={[styles.timeGrid, { color: palette.textFaint }]}>
+              {relativeTime(article.publishedAt)}
+            </Text>
+          </View>
+          {!article.read ? (
+            <View style={[styles.unread, { backgroundColor: palette.accent }]} />
+          ) : null}
+        </View>
+        {onToggleStar ? (
+          <Pressable
+            hitSlop={10}
+            onPress={onToggleStar}
+            accessibilityRole="button"
+            accessibilityLabel={article.starred ? t('timeline.unstar') : t('timeline.star')}
+            style={({ pressed }) => [styles.starBtn, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <Ionicons
+              name={article.starred ? 'star' : 'star-outline'}
+              size={15}
+              color={article.starred ? palette.accent : palette.textFaint}
+            />
+          </Pressable>
+        ) : null}
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
@@ -171,5 +234,43 @@ const styles = StyleSheet.create({
     height: 62,
     borderRadius: 10,
     alignSelf: 'center',
+  },
+  // 网格视图（竖向卡片）
+  cardGrid: {
+    flex: 1,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  coverGrid: {
+    width: '100%',
+    height: 96,
+  },
+  bodyGrid: {
+    padding: space.md,
+    gap: 5,
+  },
+  titleGrid: {
+    fontSize: 13.5,
+    lineHeight: 19,
+    fontWeight: '600',
+    letterSpacing: -0.2,
+  },
+  summaryGrid: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  metaGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  sourceGrid: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    maxWidth: 100,
+  },
+  timeGrid: {
+    fontSize: 10.5,
   },
 });
