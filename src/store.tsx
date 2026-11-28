@@ -776,7 +776,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const urlToId = new Map<string, string>();
       for (const f of [...prev.feeds, ...newFeeds]) urlToId.set(feedUrlKey(f.url), f.id);
       const collections = [...(prev.collections ?? [])];
+      // 去重：同名（不区分大小写）或订阅源集合完全相同（排序后签名）都跳过，
+      // 避免多次迁移重复建收藏集。feedIds 按本设备 url→id 重映射后再取签名。
       const colByName = new Set(collections.map((c) => c.name.toLowerCase()));
+      const colFeedSig = new Set(
+        collections.map((c) => [...c.feedIds].sort().join('\u0000'))
+      );
       for (const mc of payload.collections ?? []) {
         if (!mc || typeof mc.name !== 'string' || !mc.name.trim()) continue;
         const name = mc.name.trim();
@@ -784,6 +789,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const feedIds = mc.feedUrls
           .map((u) => urlToId.get(feedUrlKey(u)))
           .filter((id): id is string => Boolean(id));
+        const sig = [...feedIds].sort().join('\u0000');
+        // 空源集合不按内容去重（用户可能想保留多个空列表），仅同名拦
+        if (feedIds.length > 0 && colFeedSig.has(sig)) continue;
         collections.push({
           id: `col-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           name,
@@ -791,6 +799,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           createdAt: Date.now(),
         });
         colByName.add(name.toLowerCase());
+        colFeedSig.add(sig);
       }
       return {
         ...prev,
