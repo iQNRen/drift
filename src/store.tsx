@@ -715,6 +715,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       notifyChannels: Array.isArray(payload.notifyChannels) ? payload.notifyChannels : prev.notifyChannels ?? [],
       dailyReports: Array.isArray(payload.dailyReports) ? payload.dailyReports : prev.dailyReports ?? [],
       agentSessions: Array.isArray(payload.agentSessions) ? payload.agentSessions : prev.agentSessions ?? [],
+      collections: Array.isArray(payload.collections) ? payload.collections : prev.collections ?? [],
       notes,
       deletedFeedUrls: Array.isArray(payload.deletedFeedUrls)
         ? payload.deletedFeedUrls
@@ -970,6 +971,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       notifyChannels: current.notifyChannels ?? [],
       dailyReports: current.dailyReports ?? [],
       agentSessions: current.agentSessions ?? [],
+      collections: current.collections ?? [],
       deletedFeedUrls: current.deletedFeedUrls,
     };
   }, []);

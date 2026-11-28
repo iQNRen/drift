@@ -4,6 +4,7 @@ import type {
   Article,
   Avatar,
   Category,
+  Collection,
   DailyReport,
   Feed,
   Note,
@@ -44,6 +45,7 @@ export type BackupPayload = {
   notifyChannels?: NotifyChannelConfig[];
   dailyReports?: DailyReport[];
   agentSessions?: AgentChatSession[];
+  collections?: Collection[];
   deletedFeedUrls: string[];
 };
 
@@ -222,6 +224,7 @@ export function mergeBackup(local: BackupPayload, remote: BackupPayload): Backup
     notifyChannels: unionByKey<NotifyChannelConfig>(local.notifyChannels, remote.notifyChannels, (c) => c.channel),
     dailyReports: unionByKey<DailyReport>(local.dailyReports, remote.dailyReports, (r) => r.id),
     agentSessions: unionByKey<AgentChatSession>(local.agentSessions, remote.agentSessions, (s) => s.id),
+    collections: unionByKey<Collection>(local.collections, remote.collections, (c) => c.id),
     deletedFeedUrls: [...tombstones],
   };
 }
@@ -255,6 +258,15 @@ export function parseBackup(text: string): BackupPayload {
             Boolean(category) &&
             typeof (category as Category).id === 'string' &&
             typeof (category as Category).name === 'string'
+        )
+      : [],
+    collections: Array.isArray(data.collections)
+      ? (data.collections as unknown[]).filter(
+          (collection): collection is Collection =>
+            Boolean(collection) &&
+            typeof (collection as Collection).id === 'string' &&
+            typeof (collection as Collection).name === 'string' &&
+            Array.isArray((collection as Collection).feedIds)
         )
       : [],
     deletedFeedUrls: Array.isArray(data.deletedFeedUrls)
