@@ -16,6 +16,15 @@ export type MigrateFeed = {
   categoryId?: string | null;
 };
 
+/**
+ * 迁移负载里的收藏集：用订阅源 url 列表标识。
+ * 迁移中 feed 只带 url（无 id），收藏集的 feedIds 需按 url 重映射到新设备 feed id。
+ */
+export type MigrateCollection = {
+  name: string;
+  feedUrls: string[];
+};
+
 /** 扫一扫迁移负载（短字段名压缩体积） */
 export type MigratePayload = {
   v: 1;
@@ -28,6 +37,7 @@ export type MigratePayload = {
   autoHideTabBar?: boolean;
   aiSummary?: boolean;
   aiConfig?: AiConfig;
+  collections?: MigrateCollection[];
   webdav?: WebDavConfig;
 };
 
@@ -137,6 +147,12 @@ export function buildMigratePayload(snapshot: BackupPayload): MigratePayload {
     autoHideTabBar: snapshot.autoHideTabBar,
     aiSummary: snapshot.aiSummary,
     aiConfig: snapshot.aiConfig,
+    collections: (snapshot.collections ?? []).map((c) => ({
+      name: c.name,
+      feedUrls: c.feedIds
+        .map((fid) => snapshot.feeds.find((f) => f.id === fid)?.url)
+        .filter((u): u is string => Boolean(u)),
+    })),
   };
 }
 

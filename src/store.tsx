@@ -772,6 +772,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
 
       const newKeys = new Set(newFeeds.map((f) => feedUrlKey(f.url)));
+      // 收藏集：迁移负载用 url 列表标识，按本设备 feed url→id 重映射（含本次新增的 newFeeds）
+      const urlToId = new Map<string, string>();
+      for (const f of [...prev.feeds, ...newFeeds]) urlToId.set(feedUrlKey(f.url), f.id);
+      const collections = [...(prev.collections ?? [])];
+      const colByName = new Set(collections.map((c) => c.name.toLowerCase()));
+      for (const mc of payload.collections ?? []) {
+        if (!mc || typeof mc.name !== 'string' || !mc.name.trim()) continue;
+        const name = mc.name.trim();
+        if (colByName.has(name.toLowerCase())) continue;
+        const feedIds = mc.feedUrls
+          .map((u) => urlToId.get(feedUrlKey(u)))
+          .filter((id): id is string => Boolean(id));
+        collections.push({
+          id: `col-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          name,
+          feedIds,
+          createdAt: Date.now(),
+        });
+        colByName.add(name.toLowerCase());
+      }
       return {
         ...prev,
         feeds: [...prev.feeds, ...newFeeds],
@@ -781,6 +801,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         autoHideTabBar: payload.autoHideTabBar ?? prev.autoHideTabBar ?? true,
         aiSummary: payload.aiSummary ?? prev.aiSummary ?? false,
         aiConfig: payload.aiConfig ?? prev.aiConfig ?? EMPTY_AI,
+        collections,
         deletedFeedUrls: prev.deletedFeedUrls.filter((u) => !newKeys.has(feedUrlKey(u))),
       };
     });
