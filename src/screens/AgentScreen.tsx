@@ -281,7 +281,8 @@ export function AgentScreen({
       try {
         const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
         if (!perm.granted) {
-          showToast(t('agent.micDenied'));
+          // 区分「可重问」与「永久拒绝（不再询问，只能去系统设置开启）」
+          showToast(perm.canAskAgain ? t('agent.micDenied') : t('agent.micDeniedForever'));
           return;
         }
         // 能力探测：无可用识别服务时明确提示（区分"权限被拒"与"设备无识别服务"两种无声失败）
