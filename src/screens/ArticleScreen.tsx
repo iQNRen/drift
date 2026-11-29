@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetState } from '../components/ActionSheet';
 import { FeedAvatar } from '../components/FeedAvatar';
 import { MediaBlock } from '../components/MediaBlock';
+import { ReaderWeb } from '../components/ReaderWeb';
 import { Tip } from '../components/Tip';
 import { aiAsk, aiSummarize } from '../lib/ai';
 import { fullDate, readingMinutes } from '../lib/format';
@@ -108,6 +109,8 @@ export function ArticleScreen({
   // 记笔记浮动按钮的 DOM 引用：点击按钮本身松手时会清空浏览器选区，
   // 需在 mouseup 监听里跳过按钮上的事件，避免把 selectedText 置空导致保存读不到文字
   const selectionBarRef = useRef<ViewInstance | null>(null);
+  // App 内阅读原文（原生 WebView 弹层）
+  const [webOpen, setWebOpen] = useState<string | null>(null);
 
   // 卸载时停止朗读（换文章由 App 的 key=articleId 重挂载复位）
   useEffect(() => () => stopSpeaking(), []);
@@ -136,6 +139,7 @@ export function ArticleScreen({
 
   // AI 总结：开启时异步请求，按文章缓存；失败标记后回退本地要点
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- 重置/回填要点为同步初始化，无外部订阅 */
     if (!aiSummary || !article) {
       setAiPoints(null);
       setAiFailed(false);
@@ -149,6 +153,7 @@ export function ArticleScreen({
       setAiLoading(false);
       return;
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
     let alive = true;
     setAiLoading(true);
     setAiFailed(false);
@@ -271,7 +276,13 @@ export function ArticleScreen({
   };
 
   const openOriginal = () => {
-    Linking.openURL(article.link).catch(() => showToast(t('article.openFailed')));
+    // Web：无 App 内 WebView（无 web 入口），保持系统跳转
+    if (Platform.OS === 'web') {
+      Linking.openURL(article.link).catch(() => showToast(t('article.openFailed')));
+      return;
+    }
+    // 原生：App 内 WebView 打开原文，不跳外部浏览器
+    setWebOpen(article.link);
   };
 
   const shareArticle = () => {
@@ -686,6 +697,18 @@ export function ArticleScreen({
           <Text style={{ color: palette.textMuted, fontSize: 11.5 }}>
             {t('article.minutes', { n: readingMinutes(article.content || article.summary) })}
           </Text>
+          <Pressable
+            onPress={openAsk}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('article.aiAsk')}
+            style={({ pressed }) => [styles.bylineAsk, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="sparkles-outline" size={11} color={palette.accent} />
+            <Text style={[styles.bylineAskText, { color: palette.accent }]}>
+              {t('article.aiAsk')}
+            </Text>
+          </Pressable>
         </View>
 
         {translation ? (
@@ -958,6 +981,7 @@ export function ArticleScreen({
           </Pressable>
         </Pressable>
       </Modal>
+      <ReaderWeb url={webOpen} onClose={() => setWebOpen(null)} />
     </View>
   );
 }
@@ -1077,6 +1101,17 @@ const styles = StyleSheet.create({
     gap: 5,
     marginTop: space.sm + 2,
     flexWrap: 'wrap',
+  },
+  bylineAsk: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginLeft: 'auto',
+    paddingLeft: 6,
+  },
+  bylineAskText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   hero: {
     marginTop: space.lg,

@@ -43,9 +43,11 @@ export function FeedsScreen({
     refreshing,
     refreshAll,
     removeFeed,
+    renameFeed,
     addCategory,
     renameCategory,
     removeCategory,
+    moveCategory,
     setFeedCategory,
     setFeedsCategory,
     setFeedPinned,
@@ -257,6 +259,20 @@ export function FeedsScreen({
     });
   };
 
+  const openRenameFeed = (feed: Feed) => {
+    setSheet({
+      type: 'prompt',
+      title: t('feeds.renameFeed'),
+      placeholder: t('feeds.feedName'),
+      initial: feed.title,
+      submitLabel: t('common.save'),
+      onSubmit: (name) => {
+        renameFeed(feed.id, name);
+        showToast(t('feeds.feedRenamed', { name: name.trim() }));
+      },
+    });
+  };
+
   const openMoveFeed = (feed: Feed) => {
     setSheet({
       type: 'options',
@@ -272,6 +288,11 @@ export function FeedsScreen({
             setFeedPinned(feed.id, next);
             showToast(next ? t('feeds.pinned') : t('feeds.unpin'));
           },
+        },
+        {
+          label: t('feeds.renameFeed'),
+          icon: 'create-outline',
+          onPress: () => openRenameFeed(feed),
         },
         {
           label: t('feeds.uncategorized'),
@@ -330,11 +351,24 @@ export function FeedsScreen({
 
   const openCategoryActions = (category: Category) => {
     const count = byCat.get(category.id)?.length ?? 0;
+    const catIdx = catList.findIndex((c) => c.id === category.id);
     setSheet({
       type: 'options',
       title: category.name,
       subtitle: t('feeds.countFeeds', { n: count }),
       options: [
+        {
+          label: t('feeds.moveUp'),
+          icon: 'chevron-up',
+          disabled: catIdx <= 0,
+          onPress: () => moveCategory(category.id, -1),
+        },
+        {
+          label: t('feeds.moveDown'),
+          icon: 'chevron-down',
+          disabled: catIdx >= catList.length - 1,
+          onPress: () => moveCategory(category.id, 1),
+        },
         {
           label: t('feeds.renameCategory'),
           icon: 'create-outline',

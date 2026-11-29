@@ -21,6 +21,8 @@ export type SheetOption = {
   icon?: keyof typeof Ionicons.glyphMap;
   destructive?: boolean;
   current?: boolean;
+  /** 置灰不可点（如分类已在首/末位时的上移/下移） */
+  disabled?: boolean;
   onPress: () => void;
 };
 
@@ -57,11 +59,13 @@ export function ActionSheet({
   const [selectedIcon, setSelectedIcon] = useState<string | null>(null);
 
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- 打开时重置输入框为初始值 */
     if (sheet?.type === 'prompt') {
       setText(sheet.initial ?? '');
       setFocused(false);
       setSelectedIcon(null);
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [sheet]);
 
   if (!sheet) return null;
@@ -159,6 +163,7 @@ export function ActionSheet({
                     ) : null}
                     <Pressable
                       onPress={() => {
+                        if (option.disabled) return;
                         // 先关闭当前 sheet，再执行选项动作。
                         // 关键：若 onPress 内部再 setSheet（如「新建分类」→ prompt），
                         // 顺序必须是 close 在前，否则同一次事件里 React 批处理会把
@@ -166,7 +171,10 @@ export function ActionSheet({
                         close();
                         option.onPress();
                       }}
-                      style={({ pressed }) => [styles.option, { opacity: pressed ? 0.7 : 1 }]}
+                      style={({ pressed }) => [
+                        styles.option,
+                        { opacity: option.disabled ? 0.4 : pressed ? 0.7 : 1 },
+                      ]}
                     >
                       {option.icon ? (
                         <Ionicons

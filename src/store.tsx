@@ -70,9 +70,11 @@ type StoreValue = {
   applyMigrate: (payload: MigratePayload) => void;
   getSnapshot: () => BackupPayload;
   removeFeed: (id: string) => void;
+  renameFeed: (id: string, title: string) => void;
   addCategory: (name: string, icon?: string) => string;
   renameCategory: (id: string, name: string) => void;
   removeCategory: (id: string) => void;
+  moveCategory: (id: string, direction: -1 | 1) => void;
   setFeedCategory: (feedId: string, categoryId: string | null) => void;
   setFeedsCategory: (feedIds: string[], categoryId: string | null) => void;
   setFeedPinned: (feedId: string, pinned: boolean) => void;
@@ -523,6 +525,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const renameFeed = useCallback((id: string, title: string) => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    setState((prev) => ({
+      ...prev,
+      feeds: prev.feeds.map((f) => (f.id === id ? { ...f, title: trimmed } : f)),
+    }));
+  }, []);
+
   const addCategory = useCallback((name: string, icon?: string) => {
     const trimmed = name.trim();
     const existing = stateRef.current.categories?.find(
@@ -556,6 +567,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       categories: (prev.categories ?? []).filter((c) => c.id !== id),
       feeds: prev.feeds.map((f) => (f.categoryId === id ? { ...f, categoryId: null } : f)),
     }));
+  }, []);
+
+  const moveCategory = useCallback((id: string, direction: -1 | 1) => {
+    setState((prev) => {
+      const list = [...(prev.categories ?? [])];
+      const idx = list.findIndex((c) => c.id === id);
+      if (idx < 0) return prev;
+      const target = idx + direction;
+      if (target < 0 || target >= list.length) return prev;
+      const [item] = list.splice(idx, 1);
+      list.splice(target, 0, item);
+      return { ...prev, categories: list };
+    });
   }, []);
 
   const setFeedCategory = useCallback((feedId: string, categoryId: string | null) => {
@@ -1336,9 +1360,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       applyMigrate,
       getSnapshot,
       removeFeed,
+      renameFeed,
       addCategory,
       renameCategory,
       removeCategory,
+      moveCategory,
       setFeedCategory,
       setFeedsCategory,
       setFeedPinned,
@@ -1466,9 +1492,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       applyMigrate,
       getSnapshot,
       removeFeed,
+      renameFeed,
       addCategory,
       renameCategory,
       removeCategory,
+      moveCategory,
       setFeedCategory,
       setFeedsCategory,
       setFeedPinned,
