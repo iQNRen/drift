@@ -190,7 +190,7 @@ const zh = {
   'settings.addFeedDetail': 'RSS / Atom',
   'settings.groupData': '数据',
   'settings.importOpml': '导入 OPML',
-  'settings.importOpmlDetail': '从其他阅读器迁移',
+  'settings.importOpmlDetail': '从 Folo / 其他阅读器迁移，文件夹映射为分类',
   'settings.exportOpml': '导出 OPML',
   'settings.webdavBackup': 'WebDAV 备份与恢复',
   'settings.webdavBackupDetail': '手动上传 / 恢复',
@@ -629,7 +629,7 @@ const zh = {
   // OPML 导入
   'opml.title': '导入 OPML',
   'opml.hint':
-    '支持 Feedly、Inoreader、NetNewsWire 等阅读器导出的订阅列表，重复的源会自动跳过。',
+    '支持 Folo、Feedly、Inoreader、NetNewsWire 等导出的订阅列表。Folo 的文件夹会映射为分类，重复的源自动跳过。',
   'opml.selectFile': '选择 .opml 文件',
   'opml.fileRead': '文件已读取，可以直接导入',
   'opml.chooseFromPicker': '从文件管理器中选择',
@@ -919,7 +919,7 @@ const en: Record<I18nKey, string> = {
   'settings.addFeedDetail': 'RSS / Atom',
   'settings.groupData': 'Data',
   'settings.importOpml': 'Import OPML',
-  'settings.importOpmlDetail': 'Migrate from another reader',
+  'settings.importOpmlDetail': 'Migrate from Folo / another reader; folders map to categories',
   'settings.exportOpml': 'Export OPML',
   'settings.webdavBackup': 'WebDAV backup & restore',
   'settings.webdavBackupDetail': 'Manual upload / restore',
@@ -1354,7 +1354,7 @@ const en: Record<I18nKey, string> = {
 
   'opml.title': 'Import OPML',
   'opml.hint':
-    'Supports subscription lists exported from Feedly, Inoreader, NetNewsWire etc. Duplicate sources are skipped automatically.',
+    'Supports lists exported from Folo, Feedly, Inoreader, NetNewsWire etc. Folo folders map to categories; duplicates are skipped.',
   'opml.selectFile': 'Choose .opml file',
   'opml.fileRead': 'File read, ready to import',
   'opml.chooseFromPicker': 'Choose from file manager',

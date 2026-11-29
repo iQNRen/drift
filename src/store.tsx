@@ -620,9 +620,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const importOpml = useCallback((xml: string) => {
     const items = parseOpml(xml);
     const current = stateRef.current;
-    const known = new Set(current.feeds.map((f) => f.url.replace(/\/+$/, '').toLowerCase()));
+    const known = new Set(current.feeds.map((f) => feedUrlKey(f.url)));
     const newFeeds: Feed[] = [];
     let skipped = 0;
+
+    // 收集需要的分类名（文件夹 → 分类，按出现顺序、去重、忽略空）
+    const wantedCats: string[] = [];
+    const seenCat = new Set<string>();
+    for (const item of items) {
+      const cat = item.category?.trim();
+      if (!cat) continue;
+      const key = cat.toLowerCase();
+      if (!seenCat.has(key)) {
+        seenCat.add(key);
+        wantedCats.push(cat);
+      }
+    }
 
     items.forEach((item, index) => {
       const url = normalizeFeedUrl(item.xmlUrl);
@@ -630,7 +643,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         skipped += 1;
         return;
       }
-      const key = url.replace(/\/+$/, '').toLowerCase();
+      const key = feedUrlKey(url);
       if (known.has(key)) {
         skipped += 1;
         return;
@@ -646,15 +659,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         addedAt: Date.now(),
         lastFetchedAt: null,
         error: null,
+        categoryId: item.category?.trim() ? item.category.trim() : null,
       });
     });
 
     if (newFeeds.length > 0) {
       setState((prev) => {
-        const addedKeys = new Set(newFeeds.map((feed) => feedUrlKey(feed.url)));
+        // 文件夹 → 分类：合并现有分类 + 新建缺失分类（按名去重，不区分大小写）
+        const categories = [...(prev.categories ?? [])];
+        const catByKey = new Map(categories.map((c) => [c.name.toLowerCase(), c.id]));
+        for (const name of wantedCats) {
+          if (catByKey.has(name.toLowerCase())) continue;
+          const id = `cat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          categories.push({ id, name });
+          catByKey.set(name.toLowerCase(), id);
+        }
+        const feeds = newFeeds.map((feed) => ({
+          ...feed,
+          categoryId: feed.categoryId
+            ? catByKey.get(feed.categoryId.toLowerCase()) ?? null
+            : null,
+        }));
+        const addedKeys = new Set(feeds.map((feed) => feedUrlKey(feed.url)));
         return {
           ...prev,
-          feeds: [...prev.feeds, ...newFeeds],
+          categories,
+          feeds: [...prev.feeds, ...feeds],
           deletedFeedUrls: prev.deletedFeedUrls.filter((url) => !addedKeys.has(feedUrlKey(url))),
         };
       });
