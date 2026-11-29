@@ -47,12 +47,14 @@ export function FeedsScreen({
     renameCategory,
     removeCategory,
     setFeedCategory,
+    setFeedsCategory,
     setFeedPinned,
     collections,
     addCollection,
     renameCollection,
     removeCollection,
     toggleFeedInCollection,
+    addFeedsToCollection,
     showToast,
   } = useStore();
   const { t } = useI18n();
@@ -65,6 +67,88 @@ export function FeedsScreen({
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [sortKey, setSortKey] = useState<'added' | 'name' | 'updated' | 'unread'>('added');
   const [collectionModalId, setCollectionModalId] = useState<string | null>(null);
+  // 批量整理选择模式：多选订阅源后一次性移动分类 / 加入收藏集
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+
+  const enterBatch = () => {
+    setSelecting(true);
+    setSelectedIds(new Set());
+  };
+  const exitBatch = () => {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  };
+  const toggleSelect = (feedId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(feedId)) next.delete(feedId);
+      else next.add(feedId);
+      return next;
+    });
+  };
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => (prev.size === feeds.length ? new Set() : new Set(feeds.map((f) => f.id))));
+  };
+  const applyBatchCategory = (categoryId: string | null) => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    const catName = categoryId
+      ? (catList.find((c) => c.id === categoryId)?.name ?? '')
+      : t('feeds.uncategorized');
+    setFeedsCategory(ids, categoryId);
+    showToast(t('feeds.batchMoved', { n: ids.length, cat: catName }));
+    exitBatch();
+  };
+  const openBatchMoveCategory = () => {
+    if (selectedIds.size === 0) return;
+    setSheet({
+      type: 'options',
+      title: t('feeds.batchMoveCategory'),
+      subtitle: t('feeds.batchSelected', { n: selectedIds.size }),
+      options: [
+        {
+          label: t('feeds.uncategorized'),
+          icon: 'layers-outline',
+          onPress: () => applyBatchCategory(null),
+        },
+        ...catList.map((category) => ({
+          label: category.name,
+          icon: categoryIconWith(category.name, category.icon).icon,
+          onPress: () => applyBatchCategory(category.id),
+        })),
+        {
+          label: t('feeds.newCategoryEllipsis'),
+          icon: 'add-circle-outline',
+          onPress: openAddCategory,
+        },
+      ],
+    });
+  };
+  const openBatchAddCollection = () => {
+    if (selectedIds.size === 0) return;
+    setSheet({
+      type: 'options',
+      title: t('feeds.batchAddCollection'),
+      subtitle: t('feeds.batchSelected', { n: selectedIds.size }),
+      options: [
+        ...(collections ?? []).map((collection) => ({
+          label: collection.name,
+          icon: 'albums-outline' as const,
+          onPress: () => {
+            addFeedsToCollection(collection.id, [...selectedIds]);
+            showToast(t('feeds.batchAdded', { n: selectedIds.size, col: collection.name }));
+            exitBatch();
+          },
+        })),
+        {
+          label: t('feeds.newCollection'),
+          icon: 'add-circle-outline',
+          onPress: () => openAddCollection(),
+        },
+      ],
+    });
+  };
 
   const unreadOf = useCallback(
     (feedId: string) => articles.filter((a) => a.feedId === feedId && !a.read).length,
@@ -102,7 +186,7 @@ export function FeedsScreen({
   const feedIdSet = useMemo(() => new Set(feeds.map((f) => f.id)), [feeds]);
   const collectionList = useMemo(() => collections ?? [], [collections]);
 
-  const catList = useMemo(() => categories ?? [], [categories]);
+  const catList = categories ?? [];
   const ungrouped = useMemo(() => sortFeeds(feeds.filter((f) => !f.categoryId)), [feeds, sortFeeds]);
   const byCat = useMemo(() => {
     const map = new Map<string, Feed[]>();
@@ -126,6 +210,12 @@ export function FeedsScreen({
         const id = addCategory(name, icon);
         showToast(t('feeds.categoryCreated', { name }));
         setCollapsed((prev) => ({ ...prev, [id]: false }));
+        // 批量整理模式下：新建的分类直接把选中的源一次性归入
+        if (selecting && selectedIds.size > 0) {
+          setFeedsCategory([...selectedIds], id);
+          showToast(t('feeds.batchMoved', { n: selectedIds.size, cat: name.trim() }));
+          exitBatch();
+        }
       },
     });
   };
@@ -141,7 +231,14 @@ export function FeedsScreen({
         const id = addCollection(name);
         if (!id) return;
         if (feedIdToAdd) toggleFeedInCollection(id, feedIdToAdd);
-        showToast(t('feeds.collectionCreated', { name: name.trim() }));
+        // 批量整理模式下：新建的收藏集直接把选中的源一次性加入
+        if (selecting && selectedIds.size > 0) {
+          addFeedsToCollection(id, [...selectedIds]);
+          showToast(t('feeds.batchAdded', { n: selectedIds.size, col: name.trim() }));
+          exitBatch();
+        } else {
+          showToast(t('feeds.collectionCreated', { name: name.trim() }));
+        }
       },
     });
   };
@@ -264,13 +361,27 @@ export function FeedsScreen({
 
   const renderFeedRow = (feed: Feed) => {
     const unread = unreadOf(feed.id);
+    const isSelected = selecting && selectedIds.has(feed.id);
     return (
       <Pressable
-        onLongPress={() => openMoveFeed(feed)}
-        onPress={() => onOpenFeed?.(feed.id)}
+        onLongPress={() => (selecting ? toggleSelect(feed.id) : openMoveFeed(feed))}
+        onPress={() => (selecting ? toggleSelect(feed.id) : onOpenFeed?.(feed.id))}
         delayLongPress={380}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
+        style={({ pressed }) => [
+          styles.row,
+          {
+            opacity: pressed ? 0.7 : 1,
+            backgroundColor: isSelected ? palette.surfaceAlt : 'transparent',
+          },
+        ]}
       >
+        {selecting ? (
+          <Ionicons
+            name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+            size={20}
+            color={isSelected ? palette.accent : palette.textFaint}
+          />
+        ) : null}
         <FeedAvatar feed={feed} size={34} />
         <View style={styles.rowText}>
           <Text numberOfLines={1} style={[styles.rowTitle, { color: palette.text }]}>
@@ -417,34 +528,111 @@ export function FeedsScreen({
         title={t('feeds.title')}
         subtitle={t('feeds.subtitle')}
         right={
-          <Pressable
-            onPress={() =>
-              setSheet({
-                type: 'options',
-                title: t('feeds.newTitle'),
-                options: [
-                  {
-                    label: t('feeds.addFeed'),
-                    icon: 'add-circle-outline',
-                    onPress: onAddFeed,
-                  },
-                  {
-                    label: t('feeds.newCategory'),
-                    icon: 'folder-open-outline',
-                    onPress: openAddCategory,
-                  },
-                ],
-              })
-            }
-            style={({ pressed }) => [
-              styles.addButton,
-              { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
-            ]}
-          >
-            <Ionicons name="add" size={21} color={palette.accentText} />
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={selecting ? exitBatch : enterBatch}
+              accessibilityRole="button"
+              accessibilityLabel={t('feeds.batchTitle')}
+              style={({ pressed }) => [
+                styles.addButton,
+                {
+                  backgroundColor: selecting ? palette.surface : palette.accentSoft,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Ionicons
+                name={selecting ? 'close' : 'checkbox-outline'}
+                size={19}
+                color={selecting ? palette.text : palette.accent}
+              />
+            </Pressable>
+            <Pressable
+              onPress={() =>
+                setSheet({
+                  type: 'options',
+                  title: t('feeds.newTitle'),
+                  options: [
+                    {
+                      label: t('feeds.addFeed'),
+                      icon: 'add-circle-outline',
+                      onPress: onAddFeed,
+                    },
+                    {
+                      label: t('feeds.newCategory'),
+                      icon: 'folder-open-outline',
+                      onPress: openAddCategory,
+                    },
+                  ],
+                })
+              }
+              style={({ pressed }) => [
+                styles.addButton,
+                { backgroundColor: palette.accent, opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Ionicons name="add" size={21} color={palette.accentText} />
+            </Pressable>
+          </View>
         }
       />
+
+      {/* 批量整理操作栏：选择模式下显示 */}
+      {selecting ? (
+        <View style={[styles.batchBar, { backgroundColor: palette.accentSoft }]}>
+          <Text style={[styles.batchCount, { color: palette.accent }]}>
+            {t('feeds.batchSelected', { n: selectedIds.size })}
+          </Text>
+          <Pressable
+            onPress={toggleSelectAll}
+            hitSlop={6}
+            style={({ pressed }) => [styles.batchBtn, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="checkmark-done-outline" size={14} color={palette.accent} />
+            <Text style={[styles.batchBtnText, { color: palette.accent }]}>
+              {t('feeds.batchSelectAll')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={openBatchMoveCategory}
+            disabled={selectedIds.size === 0}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.batchBtn,
+              { opacity: selectedIds.size === 0 ? 0.4 : pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Ionicons name="folder-open-outline" size={14} color={palette.accent} />
+            <Text style={[styles.batchBtnText, { color: palette.accent }]}>
+              {t('feeds.batchMoveCategory')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={openBatchAddCollection}
+            disabled={selectedIds.size === 0}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.batchBtn,
+              { opacity: selectedIds.size === 0 ? 0.4 : pressed ? 0.6 : 1 },
+            ]}
+          >
+            <Ionicons name="albums-outline" size={14} color={palette.accent} />
+            <Text style={[styles.batchBtnText, { color: palette.accent }]}>
+              {t('feeds.batchAddCollection')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={exitBatch}
+            hitSlop={6}
+            style={({ pressed }) => [styles.batchBtn, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Ionicons name="close-outline" size={14} color={palette.textMuted} />
+            <Text style={[styles.batchBtnText, { color: palette.textMuted }]}>
+              {t('feeds.batchCancel')}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <View style={[styles.statsCard, { backgroundColor: palette.surface }]}>
         <Stat label={t('feeds.statFeeds')} value={stats.feeds} palette={palette} />
@@ -644,6 +832,34 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     gap: 6,
+  },
+  batchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginHorizontal: space.xl,
+    marginTop: space.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+  },
+  batchCount: {
+    fontSize: 12,
+    fontWeight: '800',
+    marginRight: 2,
+  },
+  batchBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  batchBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   addButton: {
     width: 34,

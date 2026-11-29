@@ -74,6 +74,7 @@ type StoreValue = {
   renameCategory: (id: string, name: string) => void;
   removeCategory: (id: string) => void;
   setFeedCategory: (feedId: string, categoryId: string | null) => void;
+  setFeedsCategory: (feedIds: string[], categoryId: string | null) => void;
   setFeedPinned: (feedId: string, pinned: boolean) => void;
   addNote: (text: string, article: Article, feedTitle: string) => void;
   removeNote: (id: string) => void;
@@ -89,6 +90,7 @@ type StoreValue = {
   renameCollection: (id: string, name: string) => void;
   removeCollection: (id: string) => void;
   toggleFeedInCollection: (collectionId: string, feedId: string) => void;
+  addFeedsToCollection: (collectionId: string, feedIds: string[]) => void;
   trash: TrashItem[];
   moveArticleToTrash: (id: string) => void;
   removeNoteToTrash: (id: string) => void;
@@ -563,6 +565,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const setFeedsCategory = useCallback((feedIds: string[], categoryId: string | null) => {
+    const ids = new Set(feedIds);
+    setState((prev) => ({
+      ...prev,
+      feeds: prev.feeds.map((f) => (ids.has(f.id) ? { ...f, categoryId } : f)),
+    }));
+  }, []);
+
   const setFeedPinned = useCallback((feedId: string, pinned: boolean) => {
     setState((prev) => ({
       ...prev,
@@ -614,6 +624,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           feedIds: has ? c.feedIds.filter((fid) => fid !== feedId) : [...c.feedIds, feedId],
         };
       }),
+    }));
+  }, []);
+
+  // 批量加入收藏集：只增不减，按 feedIds 去重
+  const addFeedsToCollection = useCallback((collectionId: string, feedIds: string[]) => {
+    setState((prev) => ({
+      ...prev,
+      collections: (prev.collections ?? []).map((c) =>
+        c.id === collectionId
+          ? { ...c, feedIds: [...new Set([...c.feedIds, ...feedIds])] }
+          : c
+      ),
     }));
   }, []);
 
@@ -1318,12 +1340,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       renameCategory,
       removeCategory,
       setFeedCategory,
+      setFeedsCategory,
       setFeedPinned,
       collections: state.collections ?? [],
       addCollection,
       renameCollection,
       removeCollection,
       toggleFeedInCollection,
+      addFeedsToCollection,
       addNote,
       removeNote,
       toggleArchiveArticle,
@@ -1446,12 +1470,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       renameCategory,
       removeCategory,
       setFeedCategory,
+      setFeedsCategory,
       setFeedPinned,
       state.collections,
       addCollection,
       renameCollection,
       removeCollection,
       toggleFeedInCollection,
+      addFeedsToCollection,
       refreshAll,
       toggleRead,
       markArticleRead,
