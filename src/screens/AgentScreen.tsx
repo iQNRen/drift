@@ -284,6 +284,11 @@ export function AgentScreen({
           showToast(t('agent.micDenied'));
           return;
         }
+        // 能力探测：无可用识别服务时明确提示（区分"权限被拒"与"设备无识别服务"两种无声失败）
+        if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+          showToast(t('agent.micNoService'));
+          return;
+        }
         ExpoSpeechRecognitionModule.start({
           lang: 'zh-CN',
           interimResults: true,
