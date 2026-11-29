@@ -53,8 +53,18 @@
         "expo-build-properties",
         {
           "android": {
-            "buildArchs": ["arm64-v8a", "armeabi-v7a"]
+            "buildArchs": [
+              "arm64-v8a",
+              "armeabi-v7a"
+            ]
           }
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Drift 需要使用麦克风，以便语音输入给 AI 助手。",
+          "speechRecognitionPermission": "Drift 需要使用语音识别，将你说的话转成文字。"
         }
       ]
     ]

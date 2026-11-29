@@ -14,6 +14,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import {
+  ExpoSpeechRecognitionModule,
+  useSpeechRecognitionEvent,
+} from 'expo-speech-recognition';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AgentContext } from '../lib/agent';
 import { AGENT_QUICK, runAgent } from '../lib/agent';
@@ -102,6 +106,27 @@ export function AgentScreen({
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const recogRef = useRef<SpeechRecognitionLike | null>(null);
 
+  // 原生语音识别事件（Android/iOS）。Web 端走 Web Speech，这里监听但不处理。
+  useSpeechRecognitionEvent('result', (event) => {
+    if (Platform.OS === 'web') return;
+    if (!event.isFinal) return;
+    const transcript = event.results?.[0]?.transcript ?? '';
+    if (transcript) setInput((prev) => (prev ? `${prev}${transcript}` : transcript));
+  });
+  useSpeechRecognitionEvent('error', (event) => {
+    if (Platform.OS === 'web') return;
+    setListening(false);
+    showToast(
+      event.error === 'not-allowed' || event.error === 'service-not-allowed'
+        ? t('agent.micDenied')
+        : t('agent.micError')
+    );
+  });
+  useSpeechRecognitionEvent('end', () => {
+    if (Platform.OS === 'web') return;
+    setListening(false);
+  });
+
   // 当前激活会话（无激活则回退第一个；都没有则为 null，首次发送自动新建）
   const activeSession =
     agentSessions.find((s) => s.id === activeAgentSessionId) ?? agentSessions[0] ?? null;
@@ -113,11 +138,16 @@ export function AgentScreen({
     return () => clearTimeout(timer);
   }, [visible, messages.length, busy]);
 
-  // 关闭时停掉语音识别
+  // 关闭时停掉语音识别（Web Speech 与原生 expo-speech-recognition 都停）
   useEffect(() => {
     if (!visible) {
       try {
         recogRef.current?.stop();
+      } catch {
+        // noop
+      }
+      try {
+        ExpoSpeechRecognitionModule.stop();
       } catch {
         // noop
       }
@@ -245,11 +275,27 @@ export function AgentScreen({
     }
   };
 
-  const startListening = () => {
+  const startListening = async () => {
     if (Platform.OS !== 'web') {
-      showToast(t('agent.micWebOnly'));
+      // 原生：expo-speech-recognition（系统语音识别，Android SpeechRecognizer / iOS SFSpeechRecognizer）
+      try {
+        const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+        if (!perm.granted) {
+          showToast(t('agent.micDenied'));
+          return;
+        }
+        ExpoSpeechRecognitionModule.start({
+          lang: 'zh-CN',
+          interimResults: true,
+          continuous: false,
+        });
+        setListening(true);
+      } catch {
+        showToast(t('agent.micStartFail'));
+      }
       return;
     }
+    // Web：Web Speech API
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       showToast(t('agent.micUnsupported'));
@@ -284,10 +330,18 @@ export function AgentScreen({
   };
 
   const stopListening = () => {
-    try {
-      recogRef.current?.stop();
-    } catch {
-      // noop
+    if (Platform.OS !== 'web') {
+      try {
+        ExpoSpeechRecognitionModule.stop();
+      } catch {
+        // noop
+      }
+    } else {
+      try {
+        recogRef.current?.stop();
+      } catch {
+        // noop
+      }
     }
     setListening(false);
   };
