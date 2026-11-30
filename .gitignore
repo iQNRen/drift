@@ -45,3 +45,6 @@ dist-web/
 
 # 本地下载的发布产物（APK 由 GitHub Release / EAS 存储，不进 git）
 artifacts/
+
+# 应用发布目录（APK 下载页，由 workbuddy_sites_deploy 托管，产物不进 git）
+dist-apk/
