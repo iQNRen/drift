@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +28,16 @@ export function FeedEditModal({
   const insets = useSafeAreaInsets();
   const [titleText, setTitleText] = useState(feed?.title ?? '');
   const [urlText, setUrlText] = useState(feed?.url ?? '');
+  const titleRef = useRef<React.ElementRef<typeof TextInput>>(null);
+
+  // 打开即聚焦「名称」输入框并全选，直接编辑，无需再点一下（Modal 动画期间 autoFocus 偶尔不生效）
+  useEffect(() => {
+    if (!visible || !feed) return;
+    const timer = setTimeout(() => {
+      titleRef.current?.focus();
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [visible, feed]);
 
   if (!feed) return null;
 
@@ -85,12 +95,14 @@ export function FeedEditModal({
               ]}
             >
               <TextInput
+                ref={titleRef}
                 value={titleText}
                 onChangeText={setTitleText}
                 placeholder={t('feeds.feedName')}
                 placeholderTextColor={palette.textFaint}
                 returnKeyType="done"
                 autoFocus
+                selectTextOnFocus
                 style={[styles.input, { color: palette.text }, noFocusRing]}
               />
             </View>

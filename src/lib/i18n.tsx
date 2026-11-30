@@ -71,6 +71,7 @@ const zh = {
   'common.search': '搜索',
   'common.error': '出错了，稍后再试',
   'common.back': '返回',
+  'common.refresh': '刷新',
 
   // 设置页
   'settings.eyebrow': 'SETTINGS',
@@ -829,6 +830,7 @@ const en: Record<I18nKey, string> = {
   'common.search': 'Search',
   'common.error': 'Something went wrong, try again.',
   'common.back': 'Back',
+  'common.refresh': 'Refresh',
 
   'settings.eyebrow': 'SETTINGS',
   'settings.title': 'Settings',

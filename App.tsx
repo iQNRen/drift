@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { emitShortcut } from './src/lib/shortcuts';
 import { AddFeedModal } from './src/components/AddFeedModal';
+import { FeedTimelineSheet } from './src/components/FeedTimelineSheet';
 import { TabBar, type TabKey } from './src/components/TabBar';
 import { Toast } from './src/components/Toast';
 import { I18nProvider, useI18n } from './src/lib/i18n';
@@ -27,6 +28,7 @@ import { TimelineScreen } from './src/screens/TimelineScreen';
 import { StoreProvider, useStore } from './src/store';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { useWindowDimensions } from 'react-native';
+import type { Feed } from './src/types';
 
 export default function App() {
   return (
@@ -69,6 +71,8 @@ function Root() {
   const [tabBarHidden, setTabBarHidden] = useState(false);
   const [feedTimelineId, setFeedTimelineId] = useState<string | null>(null);
   const [collectionTimelineId, setCollectionTimelineId] = useState<string | null>(null);
+  // 订阅源文章流浮层：点击订阅源直接打开（不切 tab、不丢标签栏）
+  const [feedSheet, setFeedSheet] = useState<Feed | null>(null);
   const [fade] = useState(() => new Animated.Value(0));
   const autoSyncRunning = useRef(false);
   const lastAutoSync = useRef(0);
@@ -168,17 +172,24 @@ function Root() {
   const { width } = useWindowDimensions();
   const wide = width >= 1024;
   const feedTimeline = feeds.find((f) => f.id === feedTimelineId);
-  const openFeedTimeline = useCallback((feedId: string) => {
-    setFeedTimelineId(feedId);
-    setCollectionTimelineId(null);
-    setTab('timeline');
-  }, []);
+  // 点击订阅源：在当前视图打开该源文章流浮层，不切换底部 tab
+  const openFeedSheet = useCallback(
+    (feedId: string) => {
+      const f = feeds.find((x) => x.id === feedId);
+      if (f) setFeedSheet(f);
+    },
+    [feeds]
+  );
   const collectionTimeline = collections.find((c) => c.id === collectionTimelineId);
-  const openCollectionTimeline = useCallback((collectionId: string) => {
-    setCollectionTimelineId(collectionId);
-    setFeedTimelineId(null);
-    setTab('timeline');
-  }, []);
+  const openCollectionTimeline = useCallback(
+    (collectionId: string) => {
+      setCollectionTimelineId(collectionId);
+      setFeedTimelineId(null);
+      // 用 handleTabChange 切 tab，重置标签栏隐藏态（避免跳转后标签栏丢失）
+      handleTabChange('timeline');
+    },
+    [handleTabChange]
+  );
 
   const runAutoSync = useCallback(async () => {
     if (autoSyncRunning.current) return;
@@ -337,7 +348,7 @@ function Root() {
       {tab === 'feeds' ? (
         <FeedsScreen
           onAddFeed={() => setAddVisible(true)}
-          onOpenFeed={openFeedTimeline}
+          onOpenFeed={openFeedSheet}
           onOpenCollection={openCollectionTimeline}
           onTabBarVisibility={handleTabBarVisibility}
         />
@@ -363,6 +374,15 @@ function Root() {
         hidden={autoHideTabBar && tabBarHidden}
       />
 
+      {/* 订阅源文章流浮层：点击订阅源直接打开（覆盖标签栏），不切换底部 tab */}
+      {feedSheet ? (
+        <FeedTimelineSheet
+          feed={feedSheet}
+          onClose={() => setFeedSheet(null)}
+          onOpenArticle={openArticle}
+        />
+      ) : null}
+
       {/* AI 每日日报：全屏覆盖（TabBar 之上），展示当日按源更新汇总 */}
       {dailyVisible ? <DailyScreen visible onClose={() => setDailyVisible(false)} /> : null}
 
@@ -380,6 +400,8 @@ function Root() {
             style={[
               StyleSheet.absoluteFill,
               {
+                // 高于订阅源浮层（zIndex 30），点开文章时盖在浮层之上
+                zIndex: 40,
                 opacity: fade,
                 transform: [
                   {
@@ -402,10 +424,10 @@ function Root() {
         )
       ) : null}
 
+      {/* 添加订阅源：成功后停留在当前标签页，不再强制跳到首页 */}
       <AddFeedModal
         visible={addVisible}
         onClose={() => setAddVisible(false)}
-        onAdded={() => setTab('timeline')}
       />
 
       <AgentScreen
@@ -433,5 +455,7 @@ const styles = StyleSheet.create({
     right: 0,
     width: '56%',
     borderLeftWidth: StyleSheet.hairlineWidth,
+    // 高于订阅源浮层（zIndex 30），点开文章时盖在浮层之上
+    zIndex: 40,
   },
 });
