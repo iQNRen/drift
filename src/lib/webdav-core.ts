@@ -4,6 +4,7 @@ import type {
   Article,
   Avatar,
   Category,
+  CategoryGroup,
   Collection,
   DailyReport,
   Feed,
@@ -46,6 +47,8 @@ export type BackupPayload = {
   dailyReports?: DailyReport[];
   agentSessions?: AgentChatSession[];
   collections?: Collection[];
+  /** 分类组（大类） */
+  categoryGroups?: CategoryGroup[];
   deletedFeedUrls: string[];
 };
 
@@ -225,6 +228,11 @@ export function mergeBackup(local: BackupPayload, remote: BackupPayload): Backup
     dailyReports: unionByKey<DailyReport>(local.dailyReports, remote.dailyReports, (r) => r.id),
     agentSessions: unionByKey<AgentChatSession>(local.agentSessions, remote.agentSessions, (s) => s.id),
     collections: unionByKey<Collection>(local.collections, remote.collections, (c) => c.id),
+    categoryGroups: unionByKey<CategoryGroup>(
+      local.categoryGroups,
+      remote.categoryGroups,
+      (g) => g.id
+    ),
     deletedFeedUrls: [...tombstones],
   };
 }
@@ -267,6 +275,14 @@ export function parseBackup(text: string): BackupPayload {
             typeof (collection as Collection).id === 'string' &&
             typeof (collection as Collection).name === 'string' &&
             Array.isArray((collection as Collection).feedIds)
+        )
+      : [],
+    categoryGroups: Array.isArray(data.categoryGroups)
+      ? (data.categoryGroups as unknown[]).filter(
+          (group): group is CategoryGroup =>
+            Boolean(group) &&
+            typeof (group as CategoryGroup).id === 'string' &&
+            typeof (group as CategoryGroup).name === 'string'
         )
       : [],
     deletedFeedUrls: Array.isArray(data.deletedFeedUrls)

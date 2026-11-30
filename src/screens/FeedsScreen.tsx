@@ -23,7 +23,7 @@ import { categoryIconWith, CATEGORY_ICON_CHOICES } from '../lib/categoryIcon';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../store';
 import { radius, space } from '../theme';
-import type { Category, Feed } from '../types';
+import type { Category, CategoryGroup, Feed } from '../types';
 
 export function FeedsScreen({
   onAddFeed,
@@ -52,6 +52,11 @@ export function FeedsScreen({
     setFeedCategory,
     setFeedsCategory,
     setFeedPinned,
+    categoryGroups,
+    addCategoryGroup,
+    renameCategoryGroup,
+    removeCategoryGroup,
+    setCategoryGroup,
     collections,
     addCollection,
     renameCollection,
@@ -65,6 +70,7 @@ export function FeedsScreen({
   const webPull = usePullToRefresh(refreshAll, refreshing);
   const handleTabBarHide = useTabBarHide(onTabBarVisibility);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [groupCollapsed, setGroupCollapsed] = useState<Record<string, boolean>>({});
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
   const [sheet, setSheet] = useState<SheetState | null>(null);
@@ -190,7 +196,20 @@ export function FeedsScreen({
   const feedIdSet = useMemo(() => new Set(feeds.map((f) => f.id)), [feeds]);
   const collectionList = useMemo(() => collections ?? [], [collections]);
 
+  // 分类/分组派生：数据量小且每次渲染重算很廉价，直接普通 const，
+  // 避免 React Compiler 对 store 派生值 useMemo 的保留告警。
   const catList = categories ?? [];
+  const groupList = categoryGroups ?? [];
+  // 未分组分类（平铺渲染）
+  const ungroupedCats = catList.filter((c) => !c.groupId);
+  // 分组 → 组内分类
+  const catsByGroup = new Map<string, Category[]>();
+  for (const c of catList) {
+    if (!c.groupId) continue;
+    const arr = catsByGroup.get(c.groupId) ?? [];
+    arr.push(c);
+    catsByGroup.set(c.groupId, arr);
+  }
   const ungrouped = useMemo(() => sortFeeds(feeds.filter((f) => !f.categoryId)), [feeds, sortFeeds]);
   const byCat = useMemo(() => {
     const map = new Map<string, Feed[]>();
@@ -203,7 +222,7 @@ export function FeedsScreen({
     return map;
   }, [feeds, sortFeeds]);
 
-  const openAddCategory = () => {
+  const openAddCategory = (groupId?: string | null) => {
     setSheet({
       type: 'prompt',
       title: t('feeds.newCategory'),
@@ -212,6 +231,8 @@ export function FeedsScreen({
       iconOptions: CATEGORY_ICON_CHOICES,
       onSubmit: (name, icon) => {
         const id = addCategory(name, icon);
+        // 若从分组内发起新建，直接把新分类归入该组
+        if (groupId) setCategoryGroup(id, groupId);
         showToast(t('feeds.categoryCreated', { name }));
         setCollapsed((prev) => ({ ...prev, [id]: false }));
         // 批量整理模式下：新建的分类直接把选中的源一次性归入
@@ -258,6 +279,97 @@ export function FeedsScreen({
         renameCategory(category.id, name);
         showToast(t('feeds.categoryRenamed', { name }));
       },
+    });
+  };
+
+  const openNewGroup = () => {
+    setSheet({
+      type: 'prompt',
+      title: t('feeds.newGroup'),
+      placeholder: t('feeds.groupName'),
+      submitLabel: t('feeds.create'),
+      onSubmit: (name) => {
+        const id = addCategoryGroup(name);
+        if (!id) return;
+        showToast(t('feeds.groupCreated', { name: name.trim() }));
+      },
+    });
+  };
+
+  const openRenameGroup = (group: CategoryGroup) => {
+    setSheet({
+      type: 'prompt',
+      title: t('feeds.renameGroup'),
+      placeholder: t('feeds.groupName'),
+      initial: group.name,
+      submitLabel: t('common.save'),
+      onSubmit: (name) => {
+        renameCategoryGroup(group.id, name);
+        showToast(t('feeds.groupRenamed', { name: name.trim() }));
+      },
+    });
+  };
+
+  const openGroupActions = (group: CategoryGroup) => {
+    const count = (catsByGroup.get(group.id) ?? []).length;
+    setSheet({
+      type: 'options',
+      title: group.name,
+      subtitle: t('feeds.groupCount', { n: count }),
+      options: [
+        {
+          label: t('feeds.renameGroup'),
+          icon: 'create-outline',
+          onPress: () => openRenameGroup(group),
+        },
+        {
+          label: t('feeds.newCategory'),
+          icon: 'folder-open-outline',
+          onPress: () => openAddCategory(group.id),
+        },
+        {
+          label: t('feeds.deleteGroup'),
+          icon: 'trash-outline',
+          destructive: true,
+          onPress: () => {
+            removeCategoryGroup(group.id);
+            showToast(t('feeds.groupDeleted'));
+          },
+        },
+      ],
+    });
+  };
+
+  const openMoveCategoryToGroup = (category: Category) => {
+    setSheet({
+      type: 'options',
+      title: t('feeds.moveToGroup'),
+      subtitle: category.name,
+      options: [
+        ...groupList.map((group) => ({
+          label: group.name,
+          icon: 'folder-outline' as const,
+          current: category.groupId === group.id,
+          onPress: () => {
+            setCategoryGroup(category.id, group.id);
+            showToast(t('feeds.movedToGroup', { name: group.name }));
+          },
+        })),
+        {
+          label: t('feeds.uncategorized'),
+          icon: 'layers-outline',
+          current: !category.groupId,
+          onPress: () => {
+            setCategoryGroup(category.id, null);
+            showToast(t('feeds.movedToGroup', { name: t('feeds.uncategorized') }));
+          },
+        },
+        {
+          label: t('feeds.newGroup'),
+          icon: 'add-circle-outline',
+          onPress: openNewGroup,
+        },
+      ],
     });
   };
 
@@ -365,6 +477,11 @@ export function FeedsScreen({
           label: t('feeds.renameCategory'),
           icon: 'create-outline',
           onPress: () => openRenameCategory(category),
+        },
+        {
+          label: t('feeds.moveToGroup'),
+          icon: 'folder-outline',
+          onPress: () => openMoveCategoryToGroup(category),
         },
         {
           label: t('feeds.deleteCategory'),
@@ -526,6 +643,47 @@ export function FeedsScreen({
     );
   };
 
+  // 分组（大类）渲染：组头（名称/分类数/未读）+ 折叠的组内分类
+  const renderGroup = (group: CategoryGroup) => {
+    const groupCats = catsByGroup.get(group.id) ?? [];
+    const isCollapsed = groupCollapsed[group.id];
+    const groupUnread = groupCats.reduce(
+      (sum, c) => sum + (byCat.get(c.id) ?? []).reduce((s, f) => s + unreadOf(f.id), 0),
+      0
+    );
+    return (
+      <View key={group.id}>
+        <Pressable
+          onPress={() =>
+            setGroupCollapsed((prev) => ({ ...prev, [group.id]: !prev[group.id] }))
+          }
+          onLongPress={() => openGroupActions(group)}
+          delayLongPress={380}
+          style={({ pressed }) => [styles.groupHead, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Ionicons name={isCollapsed ? 'folder-outline' : 'folder'} size={15} color={palette.textMuted} />
+          <Text style={[styles.groupTitle, { color: palette.text }]} numberOfLines={1}>
+            {group.name}
+          </Text>
+          <Text style={{ color: palette.textFaint, fontSize: 11.5 }}>
+            {t('feeds.groupCount', { n: groupCats.length })}
+          </Text>
+          {groupUnread > 0 ? (
+            <Text style={{ color: palette.accent, fontSize: 11.5, fontWeight: '800' }}>
+              {groupUnread}
+            </Text>
+          ) : null}
+          <Ionicons
+            name={isCollapsed ? 'chevron-down' : 'chevron-up'}
+            size={14}
+            color={palette.textFaint}
+          />
+        </Pressable>
+        {!isCollapsed ? groupCats.map((category) => renderCategory(category)) : null}
+      </View>
+    );
+  };
+
   return (
     <ScrollView
       contentContainerStyle={{
@@ -588,6 +746,11 @@ export function FeedsScreen({
                       label: t('feeds.newCategory'),
                       icon: 'folder-open-outline',
                       onPress: openAddCategory,
+                    },
+                    {
+                      label: t('feeds.newGroup'),
+                      icon: 'albums-outline',
+                      onPress: openNewGroup,
                     },
                   ],
                 })
@@ -773,12 +936,16 @@ export function FeedsScreen({
         />
       ) : (
         <>
-          {catList.map((category) => renderCategory(category))}
+          {groupList.map((group) => renderGroup(group))}
+          {ungroupedCats.map((category) => renderCategory(category))}
 
           <View
             style={[
               styles.ungroupedHead,
-              { paddingTop: catList.length > 0 ? space.md : space.xl },
+              {
+                paddingTop:
+                  groupList.length > 0 || ungroupedCats.length > 0 ? space.md : space.xl,
+              },
             ]}
           >
             <Ionicons name="layers-outline" size={14} color={palette.textFaint} />

@@ -29,7 +29,7 @@ import {
   type Palette,
   type ThemeMode,
 } from './theme';
-import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Avatar, Category, Collection, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem, UsageStat } from './types';
+import type { AiConfig, AgentChatMsg, AgentChatSession, AppNotification, AppState, Article, Avatar, Category, CategoryGroup, Collection, DailyReport, Feed, Note, NotifyChannel, NotifyChannelConfig, Plugin, ReaderFont, TrashItem, UsageStat } from './types';
 
 const EMPTY_AI: AiConfig = { baseUrl: '', apiKey: '', model: '' };
 
@@ -79,6 +79,12 @@ type StoreValue = {
   setFeedCategory: (feedId: string, categoryId: string | null) => void;
   setFeedsCategory: (feedIds: string[], categoryId: string | null) => void;
   setFeedPinned: (feedId: string, pinned: boolean) => void;
+  /** 分类组（大类）：把多个分类归拢管理 */
+  categoryGroups: CategoryGroup[];
+  addCategoryGroup: (name: string) => string;
+  renameCategoryGroup: (id: string, name: string) => void;
+  removeCategoryGroup: (id: string) => void;
+  setCategoryGroup: (categoryId: string, groupId: string | null) => void;
   addNote: (text: string, article: Article, feedTitle: string) => void;
   removeNote: (id: string) => void;
   toggleArchiveArticle: (id: string) => void;
@@ -169,6 +175,7 @@ function initialState(): AppState {
     usageStats: [],
     noteCategories: [],
     collections: [],
+    categoryGroups: [],
   };
 }
 
@@ -229,6 +236,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           userName: stored.userName ?? undefined,
           noteCategories: stored.noteCategories ?? [],
           collections: stored.collections ?? [],
+          categoryGroups: stored.categoryGroups ?? [],
           autoHideTabBar: stored.autoHideTabBar ?? true,
           aiSummary: stored.aiSummary ?? false,
           aiConfig: stored.aiConfig ?? EMPTY_AI,
@@ -602,6 +610,51 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // ---- 分类组（大类） ----
+  const addCategoryGroup = useCallback((name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return '';
+    const group: CategoryGroup = {
+      id: `grp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+    };
+    setState((prev) => ({
+      ...prev,
+      categoryGroups: [...(prev.categoryGroups ?? []), group],
+    }));
+    return group.id;
+  }, []);
+
+  const renameCategoryGroup = useCallback((id: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setState((prev) => ({
+      ...prev,
+      categoryGroups: (prev.categoryGroups ?? []).map((g) =>
+        g.id === id ? { ...g, name: trimmed } : g
+      ),
+    }));
+  }, []);
+
+  const removeCategoryGroup = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      categoryGroups: (prev.categoryGroups ?? []).filter((g) => g.id !== id),
+      categories: (prev.categories ?? []).map((c) =>
+        c.groupId === id ? { ...c, groupId: null } : c
+      ),
+    }));
+  }, []);
+
+  const setCategoryGroup = useCallback((categoryId: string, groupId: string | null) => {
+    setState((prev) => ({
+      ...prev,
+      categories: (prev.categories ?? []).map((c) =>
+        c.id === categoryId ? { ...c, groupId } : c
+      ),
+    }));
+  }, []);
+
   const setFeedCategory = useCallback((feedId: string, categoryId: string | null) => {
     setState((prev) => ({
       ...prev,
@@ -798,6 +851,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       themeMode: payload.themeMode ?? prev.themeMode,
       readerFont: payload.readerFont ?? prev.readerFont,
       categories: Array.isArray(payload.categories) ? payload.categories : prev.categories ?? [],
+      categoryGroups: Array.isArray(payload.categoryGroups)
+        ? payload.categoryGroups
+        : prev.categoryGroups ?? [],
       autoHideTabBar: payload.autoHideTabBar ?? prev.autoHideTabBar ?? true,
       aiSummary: payload.aiSummary ?? prev.aiSummary ?? false,
       aiConfig: payload.aiConfig ?? prev.aiConfig ?? EMPTY_AI,
@@ -1083,6 +1139,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       themeMode: current.themeMode,
       readerFont: current.readerFont,
       categories: current.categories ?? [],
+      categoryGroups: current.categoryGroups ?? [],
       notes: current.notes ?? [],
       autoHideTabBar: current.autoHideTabBar ?? true,
       aiSummary: current.aiSummary ?? false,
@@ -1389,6 +1446,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setFeedCategory,
       setFeedsCategory,
       setFeedPinned,
+      categoryGroups: state.categoryGroups ?? [],
+      addCategoryGroup,
+      renameCategoryGroup,
+      removeCategoryGroup,
+      setCategoryGroup,
       collections: state.collections ?? [],
       addCollection,
       renameCollection,
@@ -1522,6 +1584,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setFeedCategory,
       setFeedsCategory,
       setFeedPinned,
+      state.categoryGroups,
+      addCategoryGroup,
+      renameCategoryGroup,
+      removeCategoryGroup,
+      setCategoryGroup,
       state.collections,
       addCollection,
       renameCollection,

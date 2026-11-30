@@ -18,6 +18,14 @@ export type Category = {
   name: string;
   /** 用户选择的图标（Ionicons 名）；未选则按分类名自动推断 */
   icon?: string;
+  /** 所属分类组（大类）id；null/缺省 = 未分组 */
+  groupId?: string | null;
+};
+
+/** 分类组（大类）：把多个分类归拢到一个分组下，便于管理大量分类 */
+export type CategoryGroup = {
+  id: string;
+  name: string;
 };
 
 /** 自定义列表（收藏集）：用户把若干订阅源分组，一键在时间线里过滤查看 */
@@ -230,6 +238,8 @@ export type AppState = {
   noteCategories?: Category[];
   /** 自定义列表（收藏集） */
   collections?: Collection[];
+  /** 分类组（大类） */
+  categoryGroups?: CategoryGroup[];
 };
 
 export type TimelineFilter = 'all' | 'unread' | 'starred';
