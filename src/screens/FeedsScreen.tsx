@@ -14,6 +14,7 @@ import { ActionSheet, type SheetState } from '../components/ActionSheet';
 import { CollectionModal } from '../components/CollectionModal';
 import { EmptyState } from '../components/EmptyState';
 import { FeedAvatar } from '../components/FeedAvatar';
+import { FeedEditModal } from '../components/FeedEditModal';
 import { PullToRefreshIndicator, usePullToRefresh } from '../components/PullToRefresh';
 import { useTabBarHide } from '../lib/useTabBarHide';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -43,7 +44,7 @@ export function FeedsScreen({
     refreshing,
     refreshAll,
     removeFeed,
-    renameFeed,
+    updateFeed,
     addCategory,
     renameCategory,
     removeCategory,
@@ -69,6 +70,7 @@ export function FeedsScreen({
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [sortKey, setSortKey] = useState<'added' | 'name' | 'updated' | 'unread'>('added');
   const [collectionModalId, setCollectionModalId] = useState<string | null>(null);
+  const [editingFeedId, setEditingFeedId] = useState<string | null>(null);
   // 批量整理选择模式：多选订阅源后一次性移动分类 / 加入收藏集
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -260,17 +262,7 @@ export function FeedsScreen({
   };
 
   const openRenameFeed = (feed: Feed) => {
-    setSheet({
-      type: 'prompt',
-      title: t('feeds.renameFeed'),
-      placeholder: t('feeds.feedName'),
-      initial: feed.title,
-      submitLabel: t('common.save'),
-      onSubmit: (name) => {
-        renameFeed(feed.id, name);
-        showToast(t('feeds.feedRenamed', { name: name.trim() }));
-      },
-    });
+    setEditingFeedId(feed.id);
   };
 
   const openMoveFeed = (feed: Feed) => {
@@ -290,7 +282,7 @@ export function FeedsScreen({
           },
         },
         {
-          label: t('feeds.renameFeed'),
+          label: t('feeds.editFeed'),
           icon: 'create-outline',
           onPress: () => openRenameFeed(feed),
         },
@@ -836,6 +828,16 @@ export function FeedsScreen({
           showToast(t('feeds.collectionDeleted', { name }));
         }}
         onToggleFeed={toggleFeedInCollection}
+      />
+      <FeedEditModal
+        key={editingFeedId ?? 'none'}
+        visible={!!editingFeedId}
+        feed={feeds.find((f) => f.id === editingFeedId) ?? null}
+        onClose={() => setEditingFeedId(null)}
+        onSave={(id, patch) => {
+          updateFeed(id, patch);
+          showToast(t('feeds.feedEdited'));
+        }}
       />
     </ScrollView>
   );

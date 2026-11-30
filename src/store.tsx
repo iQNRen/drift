@@ -71,6 +71,7 @@ type StoreValue = {
   getSnapshot: () => BackupPayload;
   removeFeed: (id: string) => void;
   renameFeed: (id: string, title: string) => void;
+  updateFeed: (id: string, patch: { title?: string; url?: string }) => void;
   addCategory: (name: string, icon?: string) => string;
   renameCategory: (id: string, name: string) => void;
   removeCategory: (id: string) => void;
@@ -531,6 +532,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       feeds: prev.feeds.map((f) => (f.id === id ? { ...f, title: trimmed } : f)),
+    }));
+  }, []);
+
+  const updateFeed = useCallback((id: string, patch: { title?: string; url?: string }) => {
+    setState((prev) => ({
+      ...prev,
+      feeds: prev.feeds.map((f) => {
+        if (f.id !== id) return f;
+        const next = { ...f };
+        if (patch.title !== undefined) {
+          const t = patch.title.trim();
+          if (t) next.title = t;
+        }
+        if (patch.url !== undefined) {
+          const u = patch.url.trim();
+          if (u) next.url = u;
+        }
+        return next;
+      }),
     }));
   }, []);
 
@@ -1361,6 +1381,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       getSnapshot,
       removeFeed,
       renameFeed,
+      updateFeed,
       addCategory,
       renameCategory,
       removeCategory,
@@ -1493,6 +1514,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       getSnapshot,
       removeFeed,
       renameFeed,
+      updateFeed,
       addCategory,
       renameCategory,
       removeCategory,
